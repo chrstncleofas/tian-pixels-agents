@@ -1,0 +1,45 @@
+{
+  "name": "tians-world-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tian's World Agent - Live IT World Pixel Office & Strategy Game Dashboard for Antigravity and Claude Code Swarms",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n SERVER,WEB -c cyan,green \"tsx watch server/index.ts\" \"vite\"",
+    "build": "vite build",
+    "build:mcp": "vite build --config vite.mcp.config.ts && esbuild server/mcpServer.ts --bundle --platform=node --format=esm --outfile=dist-mcp/mcp-server.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
+    "start": "tsx server/index.ts --prod",
+    "server": "tsx server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview --port 4173"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.5",
+    "@types/ws": "^8.5.13",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.0",
+    "esbuild": "^0.28.2",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^2.1.8"
+  }
+}

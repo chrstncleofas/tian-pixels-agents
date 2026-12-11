@@ -1,0 +1,76 @@
+export type AgentSource = 'antigravity' | 'claude' | 'demo';
+
+export type ITRole =
+  | 'CTO'
+  | 'Engineering Manager'
+  | 'Senior Software Engineer'
+  | 'Junior Software Engineer'
+  | 'IT / DevOps'
+  | 'BA / Systems Analyst'
+  | 'QA / Verifier';
+
+export type ITDepartment =
+  | 'Executive & Architecture'
+  | 'Engineering'
+  | 'IT & Infrastructure'
+  | 'Research & BA'
+  | 'QA & Verification';
+
+export type WorldZone =
+  | 'town-hall'
+  | 'forge'
+  | 'dev-desks'
+  | 'mage-tower'
+  | 'server-room'
+  | 'proving-grounds'
+  | 'watchtower'
+  | 'coffee-lounge';
+
+export type AgentActivity =
+  | 'planning'
+  | 'coding'
+  | 'researching'
+  | 'testing'
+  | 'browsing'
+  | 'ops'
+  | 'waiting-approval'
+  | 'idle';
+
+export interface WorldAgent {
+  id: string;
+  name: string;
+  source: AgentSource;
+  role: ITRole;
+  department: ITDepartment;
+  zone: WorldZone;
+  activity: AgentActivity;
+  currentTool: string | null;
+  statusBubble: string;
+  lastSummary: string;
+  project: string;
+  updatedAt: number;
+  needsApproval: boolean;
+}
+
+export interface OfficeChatMessage {
+  id: string;
+  agentId: string;
+  agentName: string;
+  role: ITRole;
+  source: AgentSource;
+  text: string;
+  kind: 'info' | 'tool' | 'approval' | 'done' | 'error';
+  timestamp: number;
+}
+
+export interface WorldSnapshot {
+  agents: WorldAgent[];
+  chat: OfficeChatMessage[];
+  demoMode: boolean;
+  serverTime: number;
+  buildId?: string;
+  watchedPaths: {
+    antigravity: string;
+    claude: string;
+  };
+}
