@@ -14,6 +14,17 @@ export function initProjectFiles(targetDir = process.cwd()) {
     const config = {
       studioName: `${projectName} Studio`,
       defaultProject: projectName,
+      stack: [],
+      commands: {
+        typecheck: 'npm run typecheck',
+        lint: 'npm run lint',
+        test: 'npm test',
+        build: 'npm run build',
+      },
+      approvalRules: {
+        requirePlanApproval: true,
+        requireQaGateBeforeDone: true,
+      },
       customSkills: [
         {
           name: 'quality-gate',

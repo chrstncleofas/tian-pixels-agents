@@ -102,6 +102,21 @@ export interface MissionHandoff {
   timestamp: number;
 }
 
+export interface MissionTriage {
+  category: 'feature' | 'bug' | 'ux' | 'ops';
+  priority: 'P0' | 'P1' | 'P2';
+  effort: 'S' | 'M' | 'L';
+}
+
+export interface MissionArtifact {
+  id: string;
+  department: string;
+  title: string;
+  summary: string;
+  pathOrUrl?: string;
+  timestamp: number;
+}
+
 export interface StudioMission {
   id: string;
   title: string;
@@ -109,6 +124,11 @@ export interface StudioMission {
   project: string;
   stage: MissionStage;
   approvalStatus: 'pending' | 'approved' | 'changes-requested';
+  triage?: MissionTriage;
+  acceptanceCriteria: string[];
+  artifacts: MissionArtifact[];
+  qaVerified: boolean;
+  releaseSummary?: string;
   handoffs: MissionHandoff[];
   deliverables: string[];
   createdAt: number;

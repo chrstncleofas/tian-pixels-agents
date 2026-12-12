@@ -5,6 +5,17 @@ import type { StudioSkillEntry } from '../src/types/agent.ts';
 export interface TiansWorldConfig {
   studioName?: string;
   defaultProject?: string;
+  stack?: string[];
+  commands?: {
+    typecheck?: string;
+    lint?: string;
+    test?: string;
+    build?: string;
+  };
+  approvalRules?: {
+    requirePlanApproval?: boolean;
+    requireQaGateBeforeDone?: boolean;
+  };
   customSkills?: Array<{
     name: string;
     description: string;

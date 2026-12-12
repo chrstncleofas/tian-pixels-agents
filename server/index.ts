@@ -19,8 +19,9 @@ import {
   deleteMission,
   listMissions,
   respondToMissionApproval,
+  type HandoffInput,
 } from './missionStore.ts';
-import type { MissionStage } from '../src/types/agent.ts';
+import type { MissionStage, MissionTriage } from '../src/types/agent.ts';
 
 const IS_PROD = process.argv.includes('--prod') || process.env.NODE_ENV === 'production';
 const PORT = Number(process.env.TIANS_WORLD_PORT ?? (IS_PROD ? 4173 : 4174));
@@ -68,7 +69,13 @@ app.get('/api/missions', (_req, res) => {
 });
 
 app.post('/api/missions', (req, res) => {
-  const body = (req.body ?? {}) as { prompt?: unknown; project?: unknown; title?: unknown };
+  const body = (req.body ?? {}) as {
+    prompt?: unknown;
+    project?: unknown;
+    title?: unknown;
+    triage?: MissionTriage;
+    acceptanceCriteria?: unknown;
+  };
   if (!body.prompt || typeof body.prompt !== 'string' || !body.prompt.trim()) {
     res.status(400).json({ ok: false, error: 'A non-empty "prompt" string is required.' });
     return;
@@ -77,19 +84,17 @@ app.post('/api/missions', (req, res) => {
     prompt: body.prompt,
     project: typeof body.project === 'string' ? body.project : undefined,
     title: typeof body.title === 'string' ? body.title : undefined,
+    triage: body.triage,
+    acceptanceCriteria: Array.isArray(body.acceptanceCriteria)
+      ? body.acceptanceCriteria.filter((c): c is string => typeof c === 'string')
+      : undefined,
   });
   broadcastSnapshot();
   res.json({ ok: true, mission });
 });
 
 app.post('/api/missions/:id/handoff', (req, res) => {
-  const body = (req.body ?? {}) as {
-    fromDepartment?: unknown;
-    toDepartment?: unknown;
-    note?: unknown;
-    stage?: unknown;
-    deliverables?: unknown;
-  };
+  const body = (req.body ?? {}) as Partial<HandoffInput>;
   if (
     typeof body.fromDepartment !== 'string' ||
     typeof body.toDepartment !== 'string' ||
@@ -101,21 +106,32 @@ app.post('/api/missions/:id/handoff', (req, res) => {
     });
     return;
   }
-  const mission = addMissionHandoff(req.params.id, {
-    fromDepartment: body.fromDepartment,
-    toDepartment: body.toDepartment,
-    note: body.note,
-    stage: typeof body.stage === 'string' ? (body.stage as MissionStage) : undefined,
-    deliverables: Array.isArray(body.deliverables)
-      ? body.deliverables.filter((d): d is string => typeof d === 'string')
-      : undefined,
-  });
-  if (!mission) {
-    res.status(404).json({ ok: false, error: 'Mission not found.' });
-    return;
+  try {
+    const mission = addMissionHandoff(req.params.id, {
+      fromDepartment: body.fromDepartment,
+      toDepartment: body.toDepartment,
+      note: body.note,
+      stage: typeof body.stage === 'string' ? (body.stage as MissionStage) : undefined,
+      triage: body.triage,
+      acceptanceCriteria: Array.isArray(body.acceptanceCriteria)
+        ? body.acceptanceCriteria.filter((c): c is string => typeof c === 'string')
+        : undefined,
+      artifacts: Array.isArray(body.artifacts) ? body.artifacts : undefined,
+      deliverables: Array.isArray(body.deliverables)
+        ? body.deliverables.filter((d): d is string => typeof d === 'string')
+        : undefined,
+      qaVerified: typeof body.qaVerified === 'boolean' ? body.qaVerified : undefined,
+      releaseSummary: typeof body.releaseSummary === 'string' ? body.releaseSummary : undefined,
+    });
+    if (!mission) {
+      res.status(404).json({ ok: false, error: 'Mission not found.' });
+      return;
+    }
+    broadcastSnapshot();
+    res.json({ ok: true, mission });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Handoff rejected.' });
   }
-  broadcastSnapshot();
-  res.json({ ok: true, mission });
 });
 
 app.post('/api/missions/:id/approval', (req, res) => {

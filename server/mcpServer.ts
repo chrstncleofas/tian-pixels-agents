@@ -181,11 +181,19 @@ server.registerTool(
   {
     title: 'Create Client Mission',
     description:
-      'Submit a client need or feature request into the Tian\'s World company pipeline so departments can scope, approve, build, and QA it in sync.',
+      'Submit a client need or feature request into the Tian\'s World company pipeline so departments can triage, scope, approve, build, and QA it in sync.',
     inputSchema: {
       prompt: z.string().min(1),
       project: z.string().optional(),
       title: z.string().optional(),
+      triage: z
+        .object({
+          category: z.enum(['feature', 'bug', 'ux', 'ops']),
+          priority: z.enum(['P0', 'P1', 'P2']),
+          effort: z.enum(['S', 'M', 'L']),
+        })
+        .optional(),
+      acceptanceCriteria: z.array(z.string()).optional(),
     },
     _meta: {
       ui: {
@@ -193,8 +201,8 @@ server.registerTool(
       },
     },
   },
-  async ({ prompt, project, title }) => {
-    const mission = createMission({ prompt, project, title });
+  async ({ prompt, project, title, triage, acceptanceCriteria }) => {
+    const mission = createMission({ prompt, project, title, triage, acceptanceCriteria });
     const snap = buildSnapshot();
     return {
       content: [
@@ -239,7 +247,7 @@ server.registerTool(
   {
     title: 'Handoff Department Task',
     description:
-      'Post a department-to-department handoff note and advance a mission stage (intake -> planning -> awaiting-approval -> building -> qa -> done).',
+      'Post a department-to-department handoff with tangible artifacts[] and advance a mission stage (intake -> planning -> awaiting-approval -> building -> qa -> done). Moving from qa to awaiting-approval or done requires qaVerified: true.',
     inputSchema: {
       missionId: z.string().min(1),
       fromDepartment: z.string().min(1),
@@ -256,7 +264,27 @@ server.registerTool(
           'changes-requested',
         ])
         .optional(),
+      triage: z
+        .object({
+          category: z.enum(['feature', 'bug', 'ux', 'ops']),
+          priority: z.enum(['P0', 'P1', 'P2']),
+          effort: z.enum(['S', 'M', 'L']),
+        })
+        .optional(),
+      acceptanceCriteria: z.array(z.string()).optional(),
+      artifacts: z
+        .array(
+          z.object({
+            department: z.string().optional(),
+            title: z.string().min(1),
+            summary: z.string().min(1),
+            pathOrUrl: z.string().optional(),
+          }),
+        )
+        .optional(),
       deliverables: z.array(z.string()).optional(),
+      qaVerified: z.boolean().optional(),
+      releaseSummary: z.string().optional(),
     },
     _meta: {
       ui: {
@@ -264,26 +292,55 @@ server.registerTool(
       },
     },
   },
-  async ({ missionId, fromDepartment, toDepartment, note, stage, deliverables }) => {
-    const mission = addMissionHandoff(missionId, {
-      fromDepartment,
-      toDepartment,
-      note,
-      stage,
-      deliverables,
-    });
-    const snap = buildSnapshot();
-    return {
-      content: [
-        {
-          type: 'text',
-          text: mission
-            ? `Handoff recorded (${fromDepartment} -> ${toDepartment}) on ${mission.id} [${mission.stage}].`
-            : `Mission ${missionId} not found.`,
-        },
-      ],
-      structuredContent: snap as unknown as Record<string, unknown>,
-    };
+  async ({
+    missionId,
+    fromDepartment,
+    toDepartment,
+    note,
+    stage,
+    triage,
+    acceptanceCriteria,
+    artifacts,
+    deliverables,
+    qaVerified,
+    releaseSummary,
+  }) => {
+    try {
+      const mission = addMissionHandoff(missionId, {
+        fromDepartment,
+        toDepartment,
+        note,
+        stage,
+        triage,
+        acceptanceCriteria,
+        artifacts,
+        deliverables,
+        qaVerified,
+        releaseSummary,
+      });
+      const snap = buildSnapshot();
+      return {
+        content: [
+          {
+            type: 'text',
+            text: mission
+              ? `Handoff recorded (${fromDepartment} -> ${toDepartment}) on ${mission.id} [${mission.stage}].`
+              : `Mission ${missionId} not found.`,
+          },
+        ],
+        structuredContent: snap as unknown as Record<string, unknown>,
+      };
+    } catch (err) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: err instanceof Error ? err.message : 'Handoff rejected by Hard QA Gate.',
+          },
+        ],
+      };
+    }
   },
 );
 

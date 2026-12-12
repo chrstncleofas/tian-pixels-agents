@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { MissionStage, StudioMission } from '../src/types/agent.ts';
+import type {
+  MissionArtifact,
+  MissionStage,
+  MissionTriage,
+  StudioMission,
+} from '../src/types/agent.ts';
 
 function resolveMissionsFile(overridePath?: string): string {
   return (
@@ -11,12 +16,23 @@ function resolveMissionsFile(overridePath?: string): string {
   );
 }
 
+function normalizeMission(raw: StudioMission): StudioMission {
+  return {
+    ...raw,
+    acceptanceCriteria: Array.isArray(raw.acceptanceCriteria) ? raw.acceptanceCriteria : [],
+    artifacts: Array.isArray(raw.artifacts) ? raw.artifacts : [],
+    qaVerified: Boolean(raw.qaVerified),
+    handoffs: Array.isArray(raw.handoffs) ? raw.handoffs : [],
+    deliverables: Array.isArray(raw.deliverables) ? raw.deliverables : [],
+  };
+}
+
 function readMissionsFile(filePath: string): StudioMission[] {
   if (!fs.existsSync(filePath)) return [];
   try {
     const raw = fs.readFileSync(filePath, 'utf-8');
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as StudioMission[]) : [];
+    return Array.isArray(parsed) ? (parsed as StudioMission[]).map(normalizeMission) : [];
   } catch {
     return [];
   }
@@ -32,7 +48,13 @@ export function listMissions(filePath?: string): StudioMission[] {
 }
 
 export function createMission(
-  input: { prompt: string; project?: string; title?: string },
+  input: {
+    prompt: string;
+    project?: string;
+    title?: string;
+    triage?: MissionTriage;
+    acceptanceCriteria?: string[];
+  },
   filePath?: string,
 ): StudioMission {
   const target = resolveMissionsFile(filePath);
@@ -52,12 +74,18 @@ export function createMission(
     project,
     stage: 'intake',
     approvalStatus: 'pending',
+    triage: input.triage,
+    acceptanceCriteria: Array.isArray(input.acceptanceCriteria)
+      ? input.acceptanceCriteria.map((c) => c.trim()).filter(Boolean).slice(0, 12)
+      : [],
+    artifacts: [],
+    qaVerified: false,
     handoffs: [
       {
         id: `handoff-${now.toString(36)}`,
         fromDepartment: 'Client',
         toDepartment: 'Product & BA',
-        note: 'New client request received. Ready for scoping and department sync.',
+        note: 'New client request received. Ready for discovery, triage, and scoping.',
         timestamp: now,
       },
     ],
@@ -70,15 +98,27 @@ export function createMission(
   return mission;
 }
 
+export interface HandoffInput {
+  fromDepartment: string;
+  toDepartment: string;
+  note: string;
+  stage?: MissionStage;
+  triage?: MissionTriage;
+  acceptanceCriteria?: string[];
+  artifacts?: Array<{
+    department?: string;
+    title: string;
+    summary: string;
+    pathOrUrl?: string;
+  }>;
+  deliverables?: string[];
+  qaVerified?: boolean;
+  releaseSummary?: string;
+}
+
 export function addMissionHandoff(
   id: string,
-  input: {
-    fromDepartment: string;
-    toDepartment: string;
-    note: string;
-    stage?: MissionStage;
-    deliverables?: string[];
-  },
+  input: HandoffInput,
   filePath?: string,
 ): StudioMission | null {
   const target = resolveMissionsFile(filePath);
@@ -88,9 +128,43 @@ export function addMissionHandoff(
 
   const now = Date.now();
   const current = missions[idx];
+  const nextQaVerified =
+    typeof input.qaVerified === 'boolean' ? input.qaVerified : current.qaVerified;
+  const nextStage = input.stage ?? current.stage;
+
+  // Hard QA Gate: cannot mark a mission 'done' (or move from 'qa' to 'awaiting-approval') without passing QA
+  if (
+    (nextStage === 'done' || (current.stage === 'qa' && nextStage === 'awaiting-approval')) &&
+    !nextQaVerified
+  ) {
+    throw new Error(
+      'Hard QA Gate: QA verification (qaVerified: true) is required before moving this mission to UAT approval or done.',
+    );
+  }
+
+  const newArtifacts: MissionArtifact[] = Array.isArray(input.artifacts)
+    ? input.artifacts
+        .filter((a) => a && typeof a.title === 'string' && typeof a.summary === 'string')
+        .map((a, i) => ({
+          id: `art-${now.toString(36)}-${current.artifacts.length + i}`,
+          department: (a.department || input.fromDepartment).trim().slice(0, 48),
+          title: a.title.trim().slice(0, 80),
+          summary: a.summary.trim().slice(0, 300),
+          pathOrUrl: a.pathOrUrl?.trim().slice(0, 200),
+          timestamp: now,
+        }))
+    : [];
+
   const updated: StudioMission = {
     ...current,
-    stage: input.stage ?? current.stage,
+    stage: nextStage,
+    triage: input.triage ?? current.triage,
+    acceptanceCriteria: Array.isArray(input.acceptanceCriteria)
+      ? input.acceptanceCriteria.map((c) => c.trim()).filter(Boolean).slice(0, 12)
+      : current.acceptanceCriteria,
+    artifacts: [...current.artifacts, ...newArtifacts].slice(-30),
+    qaVerified: nextQaVerified,
+    releaseSummary: input.releaseSummary?.trim().slice(0, 500) ?? current.releaseSummary,
     handoffs: [
       ...current.handoffs,
       {
@@ -129,19 +203,25 @@ export function respondToMissionApproval(
   const note =
     feedback?.trim() ||
     (isApproved
-      ? 'Client approved the plan. Engineering & Design can start building!'
+      ? 'Client approved! Moving forward to execution.'
       : 'Client requested changes before continuing.');
+
+  const nextStage: MissionStage = isApproved
+    ? current.qaVerified
+      ? 'done'
+      : 'building'
+    : 'changes-requested';
 
   const updated: StudioMission = {
     ...current,
     approvalStatus: isApproved ? 'approved' : 'changes-requested',
-    stage: isApproved ? 'building' : 'changes-requested',
+    stage: nextStage,
     handoffs: [
       ...current.handoffs,
       {
         id: `handoff-${now.toString(36)}-approval`,
         fromDepartment: 'Client',
-        toDepartment: isApproved ? 'Engineering' : 'Product & BA',
+        toDepartment: isApproved ? (current.qaVerified ? 'Release Gatekeeper' : 'Engineering') : 'Product & BA',
         note,
         timestamp: now,
       },

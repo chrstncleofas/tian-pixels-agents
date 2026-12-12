@@ -1,27 +1,27 @@
 ---
 name: tians-world-studio
-description: Open or inspect Tian's World Studio pixel office, and route project work dynamically across studio departments using your workspace's own skills and tians-world.config.json. Works across Antigravity, Codex CLI, Claude Code, Cursor, and custom agents.
+description: Universal Tech Company Auto-Orchestrator for Tian's World Studio. Works on ANY project/repo across Antigravity, Codex CLI, Claude Code, Cursor, and custom agents. Automatically turns client chat requests into synced Product & BA discovery, Architecture, Engineering, Security, and QA execution with tangible deliverables and Hard QA Gates.
 ---
 
-# Tian's World Studio — Universal Department Execution
+# Tian's World Studio — Universal Tech Company Auto-Orchestrator
 
-Use the `tians-world-studio` MCP tools (`open_studio`, `get_studio_state`, `report_agent_status`) to display and sync live multi-agent work across any codebase.
+When the user brings a client problem, feature request, or bug in chat on **any repository**, operate as a coordinated tech company synced live with **Tian's World Studio** (`open_studio`, `get_studio_state`, `report_agent_status`, `create_mission`, `get_missions`, `handoff_department_task`, `approve_mission`).
 
-## Dynamic Skill & Pack Discovery
-Before dispatching work, discover the current project's own skills and conventions instead of assuming fixed workflows:
-1. Check `tians-world.config.json` in the workspace root (if present) for `customSkills` and `defaultProject`.
-2. Scan `.agents/skills/*/SKILL.md`, `.gemini/skills/*/SKILL.md`, and `.claude/skills/*/SKILL.md` in the active workspace.
-3. Map discovered skills and project scripts (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`) to the 6 studio departments:
+## 1. Auto-Orchestration Protocol (Chat -> Synced Departments)
+1. **Mission Intake:** Immediately call `create_mission` with `prompt`, detected `project`, `triage` (`category`: `feature|bug|ux|ops`, `priority`: `P0|P1|P2`, `effort`: `S|M|L`), and initial `acceptanceCriteria`.
+2. **Spawn & Report Live Status:** When delegating to subagents or swarm workers, have each department update `report_agent_status` (`source`, `project`, `tool`, `summary`, `needsApproval`) so they appear live in their Studio room.
+3. **Pass Tangible Artifacts (`artifacts[]`):** Every department handoff via `handoff_department_task` must attach concrete `artifacts` (`{ department, title, summary, pathOrUrl }`) rather than vague status text.
+4. **Hard QA Gate:** Never mark a mission `done` (or move from `qa` to `awaiting-approval`) without `qaVerified: true` backed by real passing checks.
 
-| Studio Department | Room | Typical Responsibilities |
+## 2. Built-in Universal Department Playbooks (Zero-Config Fallback)
+First check `tians-world.config.json` (`stack`, `commands`, `customSkills`) and workspace skills (`.agents/skills/`, `.gemini/skills/`, `.claude/skills/`). If a repo has no custom skills, apply these universal playbooks:
+
+| Department (Room) | Universal Playbook | Required Deliverable (`artifacts[]`) |
 | :--- | :--- | :--- |
-| **Leadership** | Leadership Suite | Architecture specs, OpenSpec/design docs, task decomposition, release readiness |
-| **Product & BA** | Planning & Research | Codebase search, dependency mapping, API contract parity, docs lookup |
-| **UI/UX & Design** | App Builders | Component design, responsive layouts, accessibility, clear user-facing copy |
-| **Engineering** | Senior Builders | Backend APIs, database models, frontend state, integrations, background jobs |
-| **Systems & Security** | Systems & Security | Auth/RBAC boundaries, backward-compatible migrations, secret scans, CI/CD |
-| **QA & Testing** | Quality Checks / Live App Testing | Typecheck, lint, unit/integration tests, browser & viewport verification |
-
-## Reporting Live Status & Company Mission Handoffs
-- Any MCP-capable agent (Antigravity, Codex, Claude Code, Cursor, or custom script) can call `report_agent_status` (or `POST http://localhost:4173/api/heartbeat`) with `{ id, name, source, project, tool, summary, needsApproval }` so all teammates appear live in the same studio.
-- Check `get_missions` for client requests submitted through the Studio Chat Box, and use `handoff_department_task` (`intake` -> `planning` -> `awaiting-approval` -> `building` -> `qa` -> `done`) to keep Product & BA, Engineering, Security, and QA synchronized.
+| **Product & BA** (`Planning & Research`) | Triage bug vs feature vs UX vs ops; write Given/When/Then `acceptanceCriteria` + Out-of-Scope; ask 2–3 clarifying questions if ambiguous (`stage: "awaiting-approval"`). | Client Brief & Acceptance Criteria |
+| **Leadership & Architect** (`Leadership Suite`) | Inspect callers, schemas, and API boundaries; produce concise Technical Design & task breakdown. | Technical Design / Implementation Plan |
+| **UI/UX & Design** (`App Builders`) | Define desktop + mobile (`320px–1280px`) states, loading/empty/error states, and plain-language copy. | UI/UX Layout & State Spec |
+| **Engineering** (`Senior Builders`) | Implement minimal, well-typed code changes reusing existing helpers; add/update unit tests (`stage: "building"`). | Changed Files & Unit Tests |
+| **Systems & Security** (`Systems & Security`) | Verify server-side auth/RBAC, input validation, backward-compatible DB migrations, and zero leaked secrets. | Security & Migration Sign-Off |
+| **QA & Testing** (`Quality Checks` / `Live App Testing`) | Run `tians-world.config.json` `commands` (or repo `typecheck`, `lint`, `test`, `build`) + live browser/UI check (`stage: "qa"` -> `qaVerified: true`). | Verification Report (exact command results) |
+| **Release Gatekeeper** (`Leadership Suite`) | Summarize what changed, why, test evidence, and follow-up items in plain English (`stage: "done"`, `releaseSummary`). | Client-Ready Release Summary |

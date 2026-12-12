@@ -77,9 +77,21 @@ export function OfficeChatPanel({
         <div className="border-b border-slate-800 bg-slate-950/50 p-3 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-semibold text-slate-100">{latestMission.title}</span>
-            <span className="shrink-0 rounded-md border border-sky-500/40 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
-              {STAGE_LABELS[latestMission.stage]}
-            </span>
+            <div className="flex shrink-0 items-center gap-1">
+              {latestMission.triage ? (
+                <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">
+                  {latestMission.triage.priority} · {latestMission.triage.effort}
+                </span>
+              ) : null}
+              {latestMission.qaVerified ? (
+                <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                  QA OK
+                </span>
+              ) : null}
+              <span className="rounded-md border border-sky-500/40 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                {STAGE_LABELS[latestMission.stage]}
+              </span>
+            </div>
           </div>
 
           <div className="mt-2 grid grid-cols-5 gap-1">
@@ -109,6 +121,50 @@ export function OfficeChatPanel({
               <span className="text-slate-300">
                 {latestMission.handoffs[latestMission.handoffs.length - 1].note}
               </span>
+            </div>
+          ) : null}
+
+          {latestMission.acceptanceCriteria.length > 0 ? (
+            <div className="mt-2 rounded-lg border border-slate-800/80 bg-slate-900/50 px-2 py-1.5 text-[10px]">
+              <div className="font-semibold uppercase tracking-wide text-slate-400">
+                Acceptance Criteria
+              </div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-3.5 text-slate-300">
+                {latestMission.acceptanceCriteria.slice(0, 3).map((ac, idx) => (
+                  <li key={idx}>{ac}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {latestMission.artifacts.length > 0 ? (
+            <div className="mt-2 rounded-lg border border-slate-800/80 bg-slate-900/50 px-2 py-1.5 text-[10px]">
+              <div className="font-semibold uppercase tracking-wide text-sky-300">
+                Department Deliverables ({latestMission.artifacts.length})
+              </div>
+              <div className="mt-1 space-y-1">
+                {latestMission.artifacts.slice(-3).map((art) => (
+                  <div key={art.id} className="flex items-start justify-between gap-2 text-slate-300">
+                    <span className="truncate">
+                      <strong className="text-slate-200">{art.department}:</strong> {art.title}
+                    </span>
+                    {art.pathOrUrl ? (
+                      <span className="shrink-0 font-mono text-[9px] text-slate-400">
+                        {art.pathOrUrl}
+                      </span>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {latestMission.releaseSummary ? (
+            <div className="mt-2 rounded-lg border border-emerald-500/35 bg-emerald-950/25 px-2 py-1.5 text-[11px] text-emerald-200">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+                Release Summary
+              </div>
+              <p className="mt-0.5 text-emerald-100/90">{latestMission.releaseSummary}</p>
             </div>
           ) : null}
 
