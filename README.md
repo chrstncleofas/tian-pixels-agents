@@ -69,6 +69,7 @@ When multiple AI agents or subagents run across repositories, terminal logs alon
 ## Key Features
 
 - **Multi-Project Auto-Detection & Filter:** Automatically detects which repository/workspace each agent is working in and lets you filter the office by project (`All Projects` or per-repo).
+- **Vibe Mode & Safety Coach (Beginner-Friendly):** Translates technical tool names into plain English (`Vibe Mode: ON`), shows a **Traffic Light App Health Meter** (`Bugs Check`, `Mobile QA`, `Secrets`, `Saved Checkpoint`), and offers **1-Click Copy Next Prompts** (*"What to Ask Next?"*) so even non-experienced builders stay safe.
 - **Universal Source Badges:** Instantly see whether a teammate is running on `AGY`, `CODEX`, `CLAUDE`, `CURSOR`, `GEMINI`, or `CUSTOM`.
 - **Workspace Skill Auto-Discovery & Custom Config:** Automatically reads `.agents/skills/`, `.gemini/skills/`, `.claude/skills/`, and optional `tians-world.config.json` in any repository—every developer and team can customize and share their own skills.
 - **Playable Office Character (`Tian`):** Walk freely through rooms and hallways using `WASD` or Arrow keys, and press `E` near any teammate or the coffee machine to inspect live status.
@@ -116,6 +117,8 @@ If you want to open the studio in any browser (`http://localhost:4173`) or insta
 
 ```bash
 npm run start
+# or via the built-in CLI bin:
+npx tians-world-studio start
 ```
 
 For local development with hot-reload (`Vite` on `4173`, `Express + WS` on `4174`):

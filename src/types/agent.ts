@@ -76,6 +76,15 @@ export interface StudioSkillEntry {
   source: 'workspace' | 'config';
 }
 
+export interface AppSafetyPulse {
+  overallLevel: 'green' | 'yellow' | 'red';
+  hasRecentTests: boolean;
+  hasRecentMobileQa: boolean;
+  secretsSafe: boolean;
+  lastCommitMinutesAgo: number | null;
+  dirtyFilesCount: number;
+}
+
 export interface WorldSnapshot {
   agents: WorldAgent[];
   chat: OfficeChatMessage[];
@@ -84,6 +93,7 @@ export interface WorldSnapshot {
   buildId?: string;
   projects: string[];
   discoveredSkills: StudioSkillEntry[];
+  safetyPulse: AppSafetyPulse;
   watchedPaths: {
     antigravity: string;
     claude: string;

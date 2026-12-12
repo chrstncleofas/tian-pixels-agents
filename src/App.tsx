@@ -14,6 +14,7 @@ import {
 import { OfficeChatPanel } from './components/OfficeChatPanel';
 import { AgentInspector } from './components/AgentInspector';
 import { DepartmentRoster } from './components/DepartmentRoster';
+import { SafetyCoachBar } from './components/SafetyCoachBar';
 
 function playSoftChime(kind: 'approval' | 'done'): void {
   try {
@@ -43,6 +44,14 @@ export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [showSwarmLinks, setShowSwarmLinks] = useState(true);
   const [editLayout, setEditLayout] = useState(false);
+  const [vibeMode, setVibeMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('tians-world-vibe-mode');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [placeKind, setPlaceKind] = useState<CustomProp['kind']>('plant');
   const [theme, setTheme] = useState<OfficeTheme>(() => {
     try {
@@ -356,6 +365,29 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => {
+                setVibeMode((prev) => {
+                  const next = !prev;
+                  try {
+                    localStorage.setItem('tians-world-vibe-mode', String(next));
+                  } catch {
+                    // Ignore storage errors
+                  }
+                  return next;
+                });
+              }}
+              className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                vibeMode
+                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                  : 'border-slate-700 bg-slate-800 text-slate-300'
+              }`}
+              title="Plain-English mode for non-technical builders"
+            >
+              Vibe Mode: {vibeMode ? 'ON' : 'OFF'}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setSoundEnabled((v) => !v)}
               className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-200"
             >
@@ -374,6 +406,8 @@ export default function App() {
       </header>
 
       <main className="mx-auto flex max-w-7xl flex-col gap-3 p-4">
+        <SafetyCoachBar pulse={snapshot?.safetyPulse} vibeMode={vibeMode} />
+
         <DepartmentRoster
           agents={agents}
           selectedAgentId={selectedAgent?.id ?? null}
@@ -439,6 +473,7 @@ export default function App() {
           <aside className="flex flex-col gap-4 lg:col-span-4">
             <AgentInspector
               agent={selectedAgent}
+              vibeMode={vibeMode}
               wardrobeOverride={selectedAgent ? wardrobe[selectedAgent.id] : undefined}
               onUpdateWardrobe={handleUpdateWardrobe}
             />

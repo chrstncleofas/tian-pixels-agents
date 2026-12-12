@@ -3,6 +3,7 @@ import { DEFAULT_ROLE_LOOKS, type AgentWardrobeOverride } from './WorldCanvas';
 
 interface AgentInspectorProps {
   agent: WorldAgent | null;
+  vibeMode?: boolean;
   wardrobeOverride?: AgentWardrobeOverride;
   onUpdateWardrobe?: (agentId: string, patch: AgentWardrobeOverride) => void;
 }
@@ -47,8 +48,24 @@ function formatDisplayName(agent: WorldAgent): string {
   return agent.name;
 }
 
+function formatFocusLabel(tool: string | null, vibeMode: boolean): string {
+  if (!tool) return 'On break';
+  if (!vibeMode) return tool;
+  const lower = tool.toLowerCase();
+  if (lower.includes('edit') || lower.includes('write')) return 'Updating your app files';
+  if (lower.includes('test') || lower.includes('vitest') || lower.includes('jest')) {
+    return 'Checking for bugs & crashes';
+  }
+  if (lower.includes('typecheck') || lower.includes('lint')) return 'Checking code health';
+  if (lower.includes('browser') || lower.includes('playwright')) return 'Testing live screens';
+  if (lower.includes('search') || lower.includes('read')) return 'Reading project files';
+  if (lower.includes('ask')) return 'Waiting for your decision';
+  return tool;
+}
+
 export function AgentInspector({
   agent,
+  vibeMode = true,
   wardrobeOverride,
   onUpdateWardrobe,
 }: AgentInspectorProps) {
@@ -95,9 +112,18 @@ export function AgentInspector({
         </div>
         <div className="flex justify-between gap-2">
           <dt className="text-slate-400">Focus:</dt>
-          <dd className="text-sky-300">{agent.currentTool ?? 'On break'}</dd>
+          <dd className="text-sky-300">{formatFocusLabel(agent.currentTool, vibeMode)}</dd>
         </div>
       </dl>
+
+      {agent.needsApproval ? (
+        <div className="mt-2.5 rounded-xl border border-amber-500/45 bg-amber-950/30 p-2.5 text-[11px] text-amber-200">
+          <div className="font-semibold text-amber-300">Needs Your Go-Signal</div>
+          <p className="mt-0.5 text-amber-100/90">
+            This teammate paused to ask for your confirmation before making changes. Check your AI chat window to reply.
+          </p>
+        </div>
+      ) : null}
 
       <div className="mt-2.5 rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
         <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">

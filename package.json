@@ -4,9 +4,12 @@
   "private": true,
   "description": "Tian's World Agent - Live IT World Pixel Office & Strategy Game Dashboard for Antigravity and Claude Code Swarms",
   "type": "module",
+  "bin": {
+    "tians-world-studio": "./bin/cli.mjs"
+  },
   "scripts": {
     "dev": "concurrently -n SERVER,WEB -c cyan,green \"tsx watch server/index.ts\" \"vite\"",
-    "build": "vite build",
+    "build": "vite build && esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.mjs",
     "build:mcp": "vite build --config vite.mcp.config.ts && esbuild server/mcpServer.ts --bundle --platform=node --format=esm --outfile=dist-mcp/mcp-server.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
     "setup:plugin": "node scripts/setup-plugin.mjs",
     "start": "tsx server/index.ts --prod",
