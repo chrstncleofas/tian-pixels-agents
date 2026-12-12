@@ -13,6 +13,7 @@ if (cmd === 'help' || cmd === '--help' || cmd === '-h') {
 Usage:
   tians-world-studio start   Start the standalone web studio (http://localhost:4173)
   tians-world-studio setup   Install/update Antigravity plugin & print Codex/Claude/Cursor configs
+  tians-world-studio init    Create tians-world.config.json & .tians-world/COMPANY_WORKFLOW.md in current repo
   tians-world-studio mcp     Start the stdio MCP server
 `);
   process.exit(0);
@@ -20,6 +21,8 @@ Usage:
 
 if (cmd === 'setup') {
   await import(pathToFileURL(path.join(REPO_ROOT, 'scripts', 'setup-plugin.mjs')).href);
+} else if (cmd === 'init') {
+  await import(pathToFileURL(path.join(REPO_ROOT, 'scripts', 'init-project.mjs')).href);
 } else if (cmd === 'mcp') {
   const mcpEntry = path.join(REPO_ROOT, 'dist-mcp', 'mcp-server.mjs');
   if (!fs.existsSync(mcpEntry)) {

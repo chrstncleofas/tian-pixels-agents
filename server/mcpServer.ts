@@ -320,5 +320,35 @@ server.registerTool(
   },
 );
 
+server.registerPrompt(
+  'company_workflow',
+  {
+    title: "Tian's World Company Workflow",
+    description:
+      'Turn any client request into a synced multi-department execution (Product & BA -> Approval -> Engineering -> Security & QA) tracked live in Tian\'s World Studio.',
+    argsSchema: {
+      client_request: z.string().optional(),
+    },
+  },
+  ({ client_request }) => ({
+    messages: [
+      {
+        role: 'user',
+        content: {
+          type: 'text',
+          text: [
+            `Operate as a coordinated tech company synced with Tian's World Studio:`,
+            `1. Call create_mission with the client request${client_request ? `: "${client_request}"` : ''}.`,
+            `2. Product & BA: Inspect the codebase, identify affected modules/skills, and record a handoff (stage: "planning" -> "awaiting-approval"). Ask 1 clear question if anything is ambiguous.`,
+            `3. Wait for user approval, then dispatch UI/UX & Engineering (stage: "building") and report live progress via report_agent_status.`,
+            `4. Security & QA: Run typecheck, lint, tests, and live UI checks (stage: "qa").`,
+            `5. Mark the mission "done" via handoff_department_task with deliverables and summarize in plain English.`,
+          ].join('\n'),
+        },
+      },
+    ],
+  }),
+);
+
 const transport = new StdioServerTransport();
 await server.connect(transport);

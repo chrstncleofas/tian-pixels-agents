@@ -341,6 +341,12 @@ This platform is built so **any developer or team can customize and share their 
 
 3. **Share with Your Team or Community:** Commit `tians-world.config.json` and your `.agents/skills/` (or `.claude/skills/`) folder to GitHub. Anyone who clones your repo immediately gets your custom studio skills and department routing.
 
+4. **One-Command Repo Init:** Inside any project directory, run:
+```bash
+npx tians-world-studio init
+```
+This creates `tians-world.config.json` and `.tians-world/COMPANY_WORKFLOW.md` so any AI chat box (Antigravity, Claude Code, Codex, Cursor) knows how to run synced department handoffs.
+
 ---
 
 ## Controls & Daily Usage
@@ -383,6 +389,7 @@ This platform is built so **any developer or team can customize and share their 
 | `get_missions` | Tool | List active client missions and department handoffs |
 | `handoff_department_task` | Tool | Post a department handoff note and advance mission stage |
 | `approve_mission` | Tool | Approve or request changes on an active mission |
+| `company_workflow` | Prompt | Ready-to-use MCP prompt to run a client request through all departments in sync |
 
 ### Environment Variables
 
