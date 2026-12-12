@@ -285,31 +285,6 @@ export default function App() {
     }
   };
 
-  const handleCreateMission = async (promptText: string, project?: string) => {
-    if (isMcpHost && mcpAppRef.current) {
-      const res = await mcpAppRef.current.callServerTool({
-        name: 'create_mission',
-        arguments: { prompt: promptText, project },
-      });
-      const data = res.structuredContent as WorldSnapshot | undefined;
-      if (data && Array.isArray(data.agents)) {
-        setSnapshot(data);
-      }
-      return;
-    }
-    const res = await fetch('/api/missions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: promptText, project }),
-    });
-    if (res.ok) {
-      const stateRes = await fetch('/api/state');
-      if (stateRes.ok) {
-        setSnapshot((await stateRes.json()) as WorldSnapshot);
-      }
-    }
-  };
-
   const handleRespondApproval = async (
     missionId: string,
     decision: 'approve' | 'request-changes',
@@ -533,8 +508,6 @@ export default function App() {
             <OfficeChatPanel
               messages={snapshot?.chat ?? []}
               missions={snapshot?.missions ?? []}
-              activeProject={activeProjectFilter}
-              onCreateMission={handleCreateMission}
               onRespondApproval={handleRespondApproval}
             />
           </aside>

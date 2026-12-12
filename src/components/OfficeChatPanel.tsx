@@ -1,12 +1,10 @@
-import { useState, type FormEvent } from 'react';
-import { Check, Copy, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Copy, ThumbsDown, ThumbsUp } from 'lucide-react';
 import type { MissionStage, OfficeChatMessage, StudioMission } from '../types/agent';
 
 interface OfficeChatPanelProps {
   messages: OfficeChatMessage[];
   missions?: StudioMission[];
-  activeProject?: string;
-  onCreateMission?: (prompt: string, project?: string) => Promise<void>;
   onRespondApproval?: (missionId: string, decision: 'approve' | 'request-changes') => Promise<void>;
 }
 
@@ -44,28 +42,10 @@ function formatMessageSender(name: string): string {
 export function OfficeChatPanel({
   messages,
   missions = [],
-  activeProject,
-  onCreateMission,
   onRespondApproval,
 }: OfficeChatPanelProps) {
-  const [prompt, setPrompt] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [copiedMissionId, setCopiedMissionId] = useState<string | null>(null);
-
   const latestMission = missions[0] ?? null;
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = prompt.trim();
-    if (!trimmed || !onCreateMission || submitting) return;
-    setSubmitting(true);
-    try {
-      await onCreateMission(trimmed, activeProject !== 'ALL' ? activeProject : undefined);
-      setPrompt('');
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleCopyDispatch = async (mission: StudioMission) => {
     const text = `Check Tian's World mission "${mission.title}" (id: ${mission.id}) using get_missions, execute it across the matching departments in sync, and record handoffs via handoff_department_task.`;
@@ -86,31 +66,11 @@ export function OfficeChatPanel({
     <div className="flex h-full flex-col rounded-2xl border border-slate-800 bg-slate-900/70">
       <div className="border-b border-slate-800 px-3.5 py-2.5">
         <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-          Client Request &amp; Team Activity
+          Team Activity
         </h2>
         <p className="text-[11px] text-slate-400">
-          Tell the studio what to build, and watch departments sync
+          Live updates &amp; department handoffs from your AI chat
         </p>
-
-        {onCreateMission ? (
-          <form onSubmit={(e) => void handleSubmit(e)} className="mt-2 flex gap-1.5">
-            <input
-              type="text"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="e.g. Build a login page with email verification..."
-              className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950/80 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={!prompt.trim() || submitting}
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Send className="h-3.5 w-3.5" />
-              <span>Send</span>
-            </button>
-          </form>
-        ) : null}
       </div>
 
       {latestMission ? (
@@ -186,15 +146,15 @@ export function OfficeChatPanel({
               )}
               <span>
                 {copiedMissionId === latestMission.id
-                  ? 'Copied AI Dispatch Prompt!'
-                  : 'Copy AI Dispatch Prompt'}
+                  ? 'Copied!'
+                  : 'Copy Mission Context'}
               </span>
             </button>
           </div>
         </div>
       ) : null}
 
-      <div className="flex-1 space-y-2 overflow-y-auto p-3" style={{ maxHeight: 300 }}>
+      <div className="flex-1 space-y-2 overflow-y-auto p-3" style={{ maxHeight: 340 }}>
         {messages.length === 0 ? (
           <p className="text-xs text-slate-500">No recent updates yet.</p>
         ) : (
