@@ -5,6 +5,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { buildSnapshot, setDemoMode, upsertHeartbeatAgent } from './studioState.ts';
+import {
+  addMissionHandoff,
+  createMission,
+  listMissions,
+  respondToMissionApproval,
+} from './missionStore.ts';
 
 const APP_URI = 'ui://tians-world/studio.html';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -163,6 +169,150 @@ server.registerTool(
         {
           type: 'text',
           text: `Updated ${agent.name} (${agent.source}) in ${agent.project}: ${agent.statusBubble}`,
+        },
+      ],
+      structuredContent: snap as unknown as Record<string, unknown>,
+    };
+  },
+);
+
+server.registerTool(
+  'create_mission',
+  {
+    title: 'Create Client Mission',
+    description:
+      'Submit a client need or feature request into the Tian\'s World company pipeline so departments can scope, approve, build, and QA it in sync.',
+    inputSchema: {
+      prompt: z.string().min(1),
+      project: z.string().optional(),
+      title: z.string().optional(),
+    },
+    _meta: {
+      ui: {
+        visibility: ['app', 'model'],
+      },
+    },
+  },
+  async ({ prompt, project, title }) => {
+    const mission = createMission({ prompt, project, title });
+    const snap = buildSnapshot();
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Mission created (${mission.id}): "${mission.title}" -> routed to Product & BA.`,
+        },
+      ],
+      structuredContent: snap as unknown as Record<string, unknown>,
+    };
+  },
+);
+
+server.registerTool(
+  'get_missions',
+  {
+    title: 'Get Company Missions',
+    description:
+      'List active and pending client missions and department handoffs in Tian\'s World Studio.',
+    _meta: {
+      ui: {
+        visibility: ['app', 'model'],
+      },
+    },
+  },
+  async () => {
+    const missions = listMissions();
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `${missions.length} mission(s) on the company board.`,
+        },
+      ],
+      structuredContent: { missions } as unknown as Record<string, unknown>,
+    };
+  },
+);
+
+server.registerTool(
+  'handoff_department_task',
+  {
+    title: 'Handoff Department Task',
+    description:
+      'Post a department-to-department handoff note and advance a mission stage (intake -> planning -> awaiting-approval -> building -> qa -> done).',
+    inputSchema: {
+      missionId: z.string().min(1),
+      fromDepartment: z.string().min(1),
+      toDepartment: z.string().min(1),
+      note: z.string().min(1),
+      stage: z
+        .enum([
+          'intake',
+          'planning',
+          'awaiting-approval',
+          'building',
+          'qa',
+          'done',
+          'changes-requested',
+        ])
+        .optional(),
+      deliverables: z.array(z.string()).optional(),
+    },
+    _meta: {
+      ui: {
+        visibility: ['app', 'model'],
+      },
+    },
+  },
+  async ({ missionId, fromDepartment, toDepartment, note, stage, deliverables }) => {
+    const mission = addMissionHandoff(missionId, {
+      fromDepartment,
+      toDepartment,
+      note,
+      stage,
+      deliverables,
+    });
+    const snap = buildSnapshot();
+    return {
+      content: [
+        {
+          type: 'text',
+          text: mission
+            ? `Handoff recorded (${fromDepartment} -> ${toDepartment}) on ${mission.id} [${mission.stage}].`
+            : `Mission ${missionId} not found.`,
+        },
+      ],
+      structuredContent: snap as unknown as Record<string, unknown>,
+    };
+  },
+);
+
+server.registerTool(
+  'approve_mission',
+  {
+    title: 'Approve or Request Changes on Mission',
+    description: 'Client/user approval decision for an active mission.',
+    inputSchema: {
+      missionId: z.string().min(1),
+      decision: z.enum(['approve', 'request-changes']),
+      feedback: z.string().optional(),
+    },
+    _meta: {
+      ui: {
+        visibility: ['app', 'model'],
+      },
+    },
+  },
+  async ({ missionId, decision, feedback }) => {
+    const mission = respondToMissionApproval(missionId, decision, feedback);
+    const snap = buildSnapshot();
+    return {
+      content: [
+        {
+          type: 'text',
+          text: mission
+            ? `Mission ${mission.id} is now ${mission.stage}.`
+            : `Mission ${missionId} not found.`,
         },
       ],
       structuredContent: snap as unknown as Record<string, unknown>,

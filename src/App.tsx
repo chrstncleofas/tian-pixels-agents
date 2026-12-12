@@ -285,6 +285,59 @@ export default function App() {
     }
   };
 
+  const handleCreateMission = async (promptText: string, project?: string) => {
+    if (isMcpHost && mcpAppRef.current) {
+      const res = await mcpAppRef.current.callServerTool({
+        name: 'create_mission',
+        arguments: { prompt: promptText, project },
+      });
+      const data = res.structuredContent as WorldSnapshot | undefined;
+      if (data && Array.isArray(data.agents)) {
+        setSnapshot(data);
+      }
+      return;
+    }
+    const res = await fetch('/api/missions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: promptText, project }),
+    });
+    if (res.ok) {
+      const stateRes = await fetch('/api/state');
+      if (stateRes.ok) {
+        setSnapshot((await stateRes.json()) as WorldSnapshot);
+      }
+    }
+  };
+
+  const handleRespondApproval = async (
+    missionId: string,
+    decision: 'approve' | 'request-changes',
+  ) => {
+    if (isMcpHost && mcpAppRef.current) {
+      const res = await mcpAppRef.current.callServerTool({
+        name: 'approve_mission',
+        arguments: { missionId, decision },
+      });
+      const data = res.structuredContent as WorldSnapshot | undefined;
+      if (data && Array.isArray(data.agents)) {
+        setSnapshot(data);
+      }
+      return;
+    }
+    const res = await fetch(`/api/missions/${encodeURIComponent(missionId)}/approval`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision }),
+    });
+    if (res.ok) {
+      const stateRes = await fetch('/api/state');
+      if (stateRes.ok) {
+        setSnapshot((await stateRes.json()) as WorldSnapshot);
+      }
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="border-b border-slate-800 bg-slate-900/70 px-4 py-3">
@@ -477,7 +530,13 @@ export default function App() {
               wardrobeOverride={selectedAgent ? wardrobe[selectedAgent.id] : undefined}
               onUpdateWardrobe={handleUpdateWardrobe}
             />
-            <OfficeChatPanel messages={snapshot?.chat ?? []} />
+            <OfficeChatPanel
+              messages={snapshot?.chat ?? []}
+              missions={snapshot?.missions ?? []}
+              activeProject={activeProjectFilter}
+              onCreateMission={handleCreateMission}
+              onRespondApproval={handleRespondApproval}
+            />
           </aside>
         </div>
       </main>

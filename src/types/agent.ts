@@ -85,6 +85,36 @@ export interface AppSafetyPulse {
   dirtyFilesCount: number;
 }
 
+export type MissionStage =
+  | 'intake'
+  | 'planning'
+  | 'awaiting-approval'
+  | 'building'
+  | 'qa'
+  | 'done'
+  | 'changes-requested';
+
+export interface MissionHandoff {
+  id: string;
+  fromDepartment: string;
+  toDepartment: string;
+  note: string;
+  timestamp: number;
+}
+
+export interface StudioMission {
+  id: string;
+  title: string;
+  clientPrompt: string;
+  project: string;
+  stage: MissionStage;
+  approvalStatus: 'pending' | 'approved' | 'changes-requested';
+  handoffs: MissionHandoff[];
+  deliverables: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface WorldSnapshot {
   agents: WorldAgent[];
   chat: OfficeChatMessage[];
@@ -94,6 +124,7 @@ export interface WorldSnapshot {
   projects: string[];
   discoveredSkills: StudioSkillEntry[];
   safetyPulse: AppSafetyPulse;
+  missions: StudioMission[];
   watchedPaths: {
     antigravity: string;
     claude: string;

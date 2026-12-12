@@ -8,6 +8,7 @@ import type {
   WorldSnapshot,
 } from '../src/types/agent.ts';
 import { formatToolBubble, inferRoleFromContext } from './roleMapper.ts';
+import { listMissions } from './missionStore.ts';
 import { discoverWorkspaceSkills } from './studioConfig.ts';
 import { computeSafetyPulse } from './studioHealth.ts';
 import { scanAntigravitySessions } from './watchers/antigravityWatcher.ts';
@@ -639,6 +640,7 @@ export function buildSnapshot(): WorldSnapshot {
   const projects = Array.from(new Set(agents.map((a) => a.project).filter(Boolean))).sort();
   const discoveredSkills = discoverWorkspaceSkills();
   const safetyPulse = computeSafetyPulse(agents);
+  const missions = listMissions();
 
   return {
     agents,
@@ -649,6 +651,7 @@ export function buildSnapshot(): WorldSnapshot {
     projects,
     discoveredSkills,
     safetyPulse,
+    missions,
     watchedPaths: {
       antigravity: ANTIGRAVITY_BRAIN_DIR,
       claude: CLAUDE_PROJECTS_DIR,

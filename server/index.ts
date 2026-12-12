@@ -13,6 +13,14 @@ import {
   upsertHeartbeatAgent,
   type HeartbeatPayload,
 } from './studioState.ts';
+import {
+  addMissionHandoff,
+  createMission,
+  deleteMission,
+  listMissions,
+  respondToMissionApproval,
+} from './missionStore.ts';
+import type { MissionStage } from '../src/types/agent.ts';
 
 const IS_PROD = process.argv.includes('--prod') || process.env.NODE_ENV === 'production';
 const PORT = Number(process.env.TIANS_WORLD_PORT ?? (IS_PROD ? 4173 : 4174));
@@ -51,6 +59,86 @@ app.post('/api/heartbeat', (req, res) => {
 
 app.delete('/api/heartbeat/:id', (req, res) => {
   const removed = removeHeartbeatAgent(req.params.id);
+  if (removed) broadcastSnapshot();
+  res.json({ ok: true, removed });
+});
+
+app.get('/api/missions', (_req, res) => {
+  res.json({ ok: true, missions: listMissions() });
+});
+
+app.post('/api/missions', (req, res) => {
+  const body = (req.body ?? {}) as { prompt?: unknown; project?: unknown; title?: unknown };
+  if (!body.prompt || typeof body.prompt !== 'string' || !body.prompt.trim()) {
+    res.status(400).json({ ok: false, error: 'A non-empty "prompt" string is required.' });
+    return;
+  }
+  const mission = createMission({
+    prompt: body.prompt,
+    project: typeof body.project === 'string' ? body.project : undefined,
+    title: typeof body.title === 'string' ? body.title : undefined,
+  });
+  broadcastSnapshot();
+  res.json({ ok: true, mission });
+});
+
+app.post('/api/missions/:id/handoff', (req, res) => {
+  const body = (req.body ?? {}) as {
+    fromDepartment?: unknown;
+    toDepartment?: unknown;
+    note?: unknown;
+    stage?: unknown;
+    deliverables?: unknown;
+  };
+  if (
+    typeof body.fromDepartment !== 'string' ||
+    typeof body.toDepartment !== 'string' ||
+    typeof body.note !== 'string'
+  ) {
+    res.status(400).json({
+      ok: false,
+      error: '"fromDepartment", "toDepartment", and "note" string fields are required.',
+    });
+    return;
+  }
+  const mission = addMissionHandoff(req.params.id, {
+    fromDepartment: body.fromDepartment,
+    toDepartment: body.toDepartment,
+    note: body.note,
+    stage: typeof body.stage === 'string' ? (body.stage as MissionStage) : undefined,
+    deliverables: Array.isArray(body.deliverables)
+      ? body.deliverables.filter((d): d is string => typeof d === 'string')
+      : undefined,
+  });
+  if (!mission) {
+    res.status(404).json({ ok: false, error: 'Mission not found.' });
+    return;
+  }
+  broadcastSnapshot();
+  res.json({ ok: true, mission });
+});
+
+app.post('/api/missions/:id/approval', (req, res) => {
+  const body = (req.body ?? {}) as { decision?: unknown; feedback?: unknown };
+  if (body.decision !== 'approve' && body.decision !== 'request-changes') {
+    res.status(400).json({ ok: false, error: 'decision must be "approve" or "request-changes".' });
+    return;
+  }
+  const mission = respondToMissionApproval(
+    req.params.id,
+    body.decision,
+    typeof body.feedback === 'string' ? body.feedback : undefined,
+  );
+  if (!mission) {
+    res.status(404).json({ ok: false, error: 'Mission not found.' });
+    return;
+  }
+  broadcastSnapshot();
+  res.json({ ok: true, mission });
+});
+
+app.delete('/api/missions/:id', (req, res) => {
+  const removed = deleteMission(req.params.id);
   if (removed) broadcastSnapshot();
   res.json({ ok: true, removed });
 });

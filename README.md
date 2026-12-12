@@ -365,6 +365,9 @@ This platform is built so **any developer or team can customize and share their 
 | `/api/demo-mode` | `POST` | Toggle Full Team mode with JSON body `{ "enabled": true \| false }` |
 | `/api/heartbeat` | `POST` | Register/update any custom or external agent `{ id, name, source?, project?, tool?, summary?, needsApproval? }` |
 | `/api/heartbeat/:id` | `DELETE` | Remove a heartbeat agent from the studio |
+| `/api/missions` | `GET` / `POST` | List or submit client requests into the company department pipeline |
+| `/api/missions/:id/handoff` | `POST` | Record a department-to-department handoff and advance mission stage |
+| `/api/missions/:id/approval` | `POST` | Approve or request changes (`{ decision: "approve" \| "request-changes" }`) |
 | `/ws` | `WS` | Live WebSocket stream pushing snapshots every 2 seconds |
 
 ### MCP Tools & Resources (Plugin Mode)
@@ -376,6 +379,10 @@ This platform is built so **any developer or team can customize and share their 
 | `get_studio_state` | Tool | Returns current `WorldSnapshot` in `structuredContent` |
 | `set_demo_mode` | Tool | Toggles Full Team mode (`{ enabled: boolean }`) from the MCP App UI |
 | `report_agent_status` | Tool | Reports live status from any MCP-capable agent (`antigravity`, `codex`, `claude`, `cursor`, `gemini`, `custom`) |
+| `create_mission` | Tool | Submit a client need/request into the company pipeline |
+| `get_missions` | Tool | List active client missions and department handoffs |
+| `handoff_department_task` | Tool | Post a department handoff note and advance mission stage |
+| `approve_mission` | Tool | Approve or request changes on an active mission |
 
 ### Environment Variables
 
