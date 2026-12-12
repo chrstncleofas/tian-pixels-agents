@@ -1,4 +1,4 @@
-import type { AgentActivity, WorldAgent, WorldZone } from '../types/agent';
+import type { AgentActivity, AgentSource, WorldAgent, WorldZone } from '../types/agent';
 import { DEFAULT_ROLE_LOOKS, type AgentWardrobeOverride } from './WorldCanvas';
 
 interface AgentInspectorProps {
@@ -32,9 +32,18 @@ const ACTIVITY_LABELS: Record<AgentActivity, string> = {
   idle: 'Taking a coffee break',
 };
 
+const SOURCE_LABELS: Record<AgentSource, string> = {
+  antigravity: 'Antigravity',
+  codex: 'Codex CLI',
+  claude: 'Claude Code',
+  cursor: 'Cursor',
+  gemini: 'Gemini CLI',
+  custom: 'Custom Agent',
+  demo: 'Studio Team',
+};
+
 function formatDisplayName(agent: WorldAgent): string {
-  if (agent.name.startsWith('AGY-')) return "Tian's Assistant";
-  if (agent.name.startsWith('Claude-')) return 'Studio Partner';
+  if (agent.name.startsWith('AGY-')) return `Antigravity (${agent.name.slice(4)})`;
   return agent.name;
 }
 
@@ -67,11 +76,15 @@ export function AgentInspector({
           </div>
         </div>
         <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-          {agent.source === 'demo' ? 'Studio Team' : 'Live'}
+          {SOURCE_LABELS[agent.source]}
         </span>
       </div>
 
       <dl className="mt-2.5 space-y-1.5">
+        <div className="flex justify-between gap-2">
+          <dt className="text-slate-400">Project:</dt>
+          <dd className="truncate font-mono text-[11px] text-amber-300">{agent.project}</dd>
+        </div>
         <div className="flex justify-between gap-2">
           <dt className="text-slate-400">Room:</dt>
           <dd className="text-slate-200">{ROOM_LABELS[agent.zone]}</dd>

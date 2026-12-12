@@ -6,7 +6,7 @@
 
 Created by **Christian Cleofas (Tian)**.
 
-An interactive pixel-art digital IT studio, playable office simulator, and live multi-agent command center for **Antigravity** and **Claude Code**. Watch your Leadership, Planning & Research, UI/UX & Graphic Design, Backend/Frontend Engineering, Systems & Security, and QA teams collaborate in real time—either inside Antigravity as an installed **Plugin / MCP App** or as an always-on local web studio.
+An interactive pixel-art digital IT studio, playable office simulator, and **universal multi-agent command center** for **Antigravity, Codex CLI, Claude Code, Cursor, Gemini CLI, and custom AI agents**. Watch your Leadership, Planning & Research, UI/UX, Engineering, Systems & Security, and QA teams collaborate in real time across any project—either as an **MCP App** or as a **standalone local web studio**.
 
 ## Preview
 
@@ -20,130 +20,191 @@ An interactive pixel-art digital IT studio, playable office simulator, and live 
 
 ## Table of Contents
 
-1. [Overview & Why It Exists](#overview--why-it-exists)
+1. [Overview & Supported AI Tools](#overview--supported-ai-tools)
 2. [Key Features](#key-features)
-3. [Connected Departments & Real Project Skills](#connected-departments--real-project-skills)
-4. [Installation & Setup](#installation--setup)
-5. [Controls & Daily Usage](#controls--daily-usage)
-6. [Architecture & Data Flow](#architecture--data-flow)
+3. [Quick Start (Windows, macOS, Linux)](#quick-start-windows-macos-linux)
+4. [Connect Any AI Tool (Antigravity, Codex, Claude, Cursor, Custom)](#connect-any-ai-tool-antigravity-codex-claude-cursor-custom)
+5. [Customizing & Sharing Skills (`tians-world.config.json`)](#customizing--sharing-skills-tians-worldconfigjson)
+6. [Controls & Daily Usage](#controls--daily-usage)
 7. [API & MCP Reference](#api--mcp-reference)
 8. [Scripts & Verification](#scripts--verification)
-9. [Project Structure](#project-structure)
-10. [Troubleshooting](#troubleshooting)
+9. [Troubleshooting](#troubleshooting)
 
 ---
 
-## Overview & Why It Exists
+## Overview & Supported AI Tools
 
-When multiple AI agents, subagents, or `swarm` workers run across a codebase, terminal logs alone make it hard to see who is planning, who is waiting for your approval, who is editing backend vs. frontend code, and who is running tests.
+When multiple AI agents or subagents run across repositories, terminal logs alone make it hard to see who is planning, who is waiting for your approval, which project they are editing, and who is running tests.
 
-**Tian's World Studio** turns live Antigravity (`~/.gemini/antigravity/brain`) and Claude Code (`~/.claude/projects`) session activity into a visual, game-like office where every specialist sits in their real department room, displays plain-English status updates, and syncs across two modes:
+**Tian's World Studio** turns live agent activity into a visual, game-like office across **Windows, macOS, and Linux**:
 
-- **Antigravity Plugin + MCP App (`tians-world-studio`):** Renders directly inside Antigravity's Left Sidebar and Side Pane (`+` menu) over `ui://tians-world/studio.html` with zero external network calls.
-- **Standalone Always-On Web Studio (`http://localhost:4173`):** Single-process Express + WebSocket production server that runs silently via Windows Task Scheduler and can be installed as a desktop PWA.
+| Source | How It Connects |
+| :--- | :--- |
+| **Antigravity** | Auto-watches `~/.gemini/antigravity/brain` + native MCP App (`ui://tians-world/studio.html`) |
+| **Codex CLI** | Auto-watches `~/.codex/sessions` + MCP `report_agent_status` tool |
+| **Claude Code** | Auto-watches `~/.claude/projects` + MCP `report_agent_status` tool |
+| **Cursor** | Auto-watches `~/.cursor/projects/*/agent-transcripts` + MCP `report_agent_status` tool |
+| **Custom Agents / CI / Scripts** | HTTP `POST /api/heartbeat` or MCP `report_agent_status` |
 
 ---
 
 ## Key Features
 
+- **Multi-Project Auto-Detection & Filter:** Automatically detects which repository/workspace each agent is working in and lets you filter the office by project (`All Projects` or per-repo).
+- **Universal Source Badges:** Instantly see whether a teammate is running on `AGY`, `CODEX`, `CLAUDE`, `CURSOR`, `GEMINI`, or `CUSTOM`.
+- **Workspace Skill Auto-Discovery & Custom Config:** Automatically reads `.agents/skills/`, `.gemini/skills/`, `.claude/skills/`, and optional `tians-world.config.json` in any repository—no hardcoded personal skills.
 - **Playable Office Character (`Tian`):** Walk freely through rooms and hallways using `WASD` or Arrow keys, and press `E` near any teammate or the coffee machine to inspect live status.
-- **5 Departments, 7 Work Rooms + Breakroom (4 Specialists per Room):** 28 structured specialist seats plus any live Antigravity or Claude Code sessions.
-- **Collapsible Department Filter Bar:** Collapsed by default to keep the pixel map front-and-center; click `All Teams`, `Leadership`, `Engineering`, `Product & BA`, `IT & Ops`, or `QA & Testing` to filter and expand specific teams.
-- **Plain-English, Non-IT Friendly Updates:** Sanitizes raw file paths, timestamps, and internal tool flags into clear human-readable status labels (`Building features`, `Checking security & setup`, `Running quality checks`, `Taking a coffee break`).
-- **Office Themes & Layout Customization:** Switch between `Cozy Wood`, `Modern Studio`, and `Night Cyber` themes, place custom props (`plant`, `coffee-table`, `whiteboard`), toggle `Team Sync` handoff lines, and customize teammate outfits (`Style & Outfit` — shirt, hair, glasses, headset).
-- **Auto-Reconnect & Auto-Reload:** WebSocket client reconnects automatically every `1.5s` if interrupted and reloads the page seamlessly when a new server `buildId` is deployed.
-- **Audio Chimes:** Optional soft Web Audio notification chimes when a teammate needs approval or finishes a task.
+- **5 Departments, 7 Work Rooms + Breakroom:** Leadership Suite, Planning & Research, Senior Builders, App Builders, Systems & Security, Quality Checks, Live App Testing, and Coffee & Breakroom.
+- **Office Themes & Layout Customization:** Switch between `Cozy Wood`, `Modern Studio`, and `Night Cyber` themes, place custom props (`plant`, `coffee-table`, `whiteboard`), toggle `Team Sync` handoff lines, and customize teammate outfits.
+- **Auto-Reconnect & Audio Chimes:** WebSocket client reconnects automatically and plays optional Web Audio chimes when a teammate needs approval or finishes a task.
 
 ---
 
-## Connected Departments & Real Project Skills
-
-| Studio Room | Department | Specialists (4 per Room) | Connected Workflows & Skills |
-| :--- | :--- | :--- | :--- |
-| **Leadership Suite** | Leadership | CEO / Product Lead, CTO / Architect, Engineering Manager, Release Gatekeeper | Plan-first reviews, OpenSpec scoping, `swarm` orchestration, release readiness, MR authoring |
-| **Planning & Research** | Product & BA | Planning Researcher, Business Process BA, Permit Parity BA, Docs Researcher | Project memory (`sanfabian-brain`), Graphify impact lookup, domain & parity audits, docs lookup |
-| **Senior Builders** | Engineering | Backend Developer, Frontend Developer, Payments & OR Dev, PDF & Workflow Dev | Server APIs, `Prisma.Decimal` math, React Query state, printable permit templates |
-| **App Builders** | Engineering | UI/UX Designer, Graphic Designer, Mobile Layout Dev, Compliance & Copy | Design system components, visual/icon assets, `320px-1280px` mobile layouts, plain-language copy |
-| **Systems & Security** | IT & Ops | System Security, Database & Backup, Compliance & Audit, Media & File Ops | Auth/RBAC boundaries, backward-compatible SQL migrations, secret scanning, S3 uploads |
-| **Quality Checks** | QA & Testing | QA Tester, Code Quality Guard, Security QA Tester, Fee & OR Auditor | Automated Jest suites, TypeScript/ESLint gates, 401/403 & error masking checks, 2dp rounding audits |
-| **Live App Testing** | QA & Testing | Desktop QA Scout, Mobile QA Scout, Print & PDF Scout, User Flow Scout | Live desktop/mobile browser QA, PDF/print tab checks, end-to-end approval flows |
-| **Coffee & Breakroom** | All | Idle teammates | Active sessions idle for more than 45 seconds |
-
----
-
-## Installation & Setup
+## Quick Start (Windows, macOS, Linux)
 
 ### Prerequisites
 
-- **Node.js** 20+ and **npm**
-- **Windows PowerShell** (only required for the optional Windows Task Scheduler auto-start service)
+- **Node.js 20+** and **npm**
 
-### 1. Clone & Install Dependencies
+### 1. Clone, Install, and Build
 
-```powershell
-git clone <your-repo-url> tians-world-agent
+Works identically on **Windows (PowerShell/CMD)**, **macOS**, and **Linux**:
+
+```bash
+git clone https://github.com/your-org/tians-world-agent.git
 cd tians-world-agent
 npm install
-```
-
-### 2. Option A: Antigravity Plugin + MCP App (Recommended)
-
-Build the production UI, single-file MCP HTML (`dist-mcp/index.html`), and bundled stdio MCP server (`dist-mcp/mcp-server.mjs`):
-
-```powershell
 npm run build
 npm run build:mcp
 ```
 
-Create or verify the Antigravity plugin directory at `%USERPROFILE%\.gemini\config\plugins\tians-world-studio\`:
+### 2. Run the Cross-Platform Plugin & MCP Setup
 
-```text
-tians-world-studio/
-├── plugin.json
-├── mcp_config.json
-├── assets/
-│   └── logo.svg
-└── skills/
-    └── tians-world-studio/
-        └── SKILL.md
+```bash
+npm run setup:plugin
 ```
 
-Point `mcp_config.json` to your local `dist-mcp\mcp-server.mjs`:
+This single command:
+1. Installs/updates the **Antigravity** plugin at `~/.gemini/config/plugins/tians-world-studio/` using your machine's actual local path (no hardcoded paths).
+2. Prints ready-to-paste MCP config snippets for **Claude Code**, **Codex CLI**, and **Cursor**.
+
+### 3. Start Standalone Web Studio (Optional, All OS)
+
+If you want to open the studio in any browser (`http://localhost:4173`) or install it as a desktop PWA:
+
+```bash
+npm run start
+```
+
+For local development with hot-reload (`Vite` on `4173`, `Express + WS` on `4174`):
+
+```bash
+npm run dev
+```
+
+#### Optional: Always-On Background Service on Windows
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-builtin-service.ps1
+```
+
+#### Optional: Always-On Background Service on macOS / Linux
+
+Use `pm2`, `tmux`, or a `systemd` user service pointing to `npm run start` inside your cloned directory:
+
+```bash
+# Example with pm2 (macOS / Linux / Windows)
+pm2 start npm --name "tians-world-studio" -- run start
+pm2 save
+```
+
+---
+
+## Connect Any AI Tool (Antigravity, Codex, Claude, Cursor, Custom)
+
+After running `npm run build:mcp` and `npm run setup:plugin`:
+
+### Antigravity
+Restart Antigravity once. **Tian's World Studio** appears under **Customizations -> Plugins -> Installed**, in the **Left Sidebar**, and in the **Side Pane (`+`)** menu.
+
+### Codex CLI (`~/.codex/config.toml`)
+Add the snippet printed by `npm run setup:plugin`:
+
+```toml
+[mcp_servers.tians-world-studio]
+command = "node"
+args = ["/absolute/path/to/tians-world-agent/dist-mcp/mcp-server.mjs"]
+```
+
+### Claude Code (`~/.claude.json` or project `.mcp.json`)
 
 ```json
 {
   "mcpServers": {
     "tians-world-studio": {
       "command": "node",
-      "args": [
-        "C:\\Users\\Christian\\Desktop\\Projects\\tians-world-agent\\dist-mcp\\mcp-server.mjs"
-      ]
+      "args": ["/absolute/path/to/tians-world-agent/dist-mcp/mcp-server.mjs"]
     }
   }
 }
 ```
 
-Restart Antigravity once after installing the plugin so **Tian's World Studio** appears under **Customizations -> Plugins -> Installed**, in the **Left Sidebar**, and in the **Side Pane (`+`)** menu.
+### Cursor (`~/.cursor/mcp.json`)
 
-### 3. Option B: Always-On Windows Background Service (Standalone Web + PWA)
-
-Build the production web bundle and register the silent Windows Task Scheduler task (`TiansWorldAgent` at user logon):
-
-```powershell
-npm run build
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-builtin-service.ps1
+```json
+{
+  "mcpServers": {
+    "tians-world-studio": {
+      "command": "node",
+      "args": ["/absolute/path/to/tians-world-agent/dist-mcp/mcp-server.mjs"]
+    }
+  }
+}
 ```
 
-Open `http://localhost:4173` (or run `.\start-tians-world.ps1`). You can also install it as a standalone desktop window using your browser's **Install app** button.
+### Custom Agents, Scripts, or CI/CD (`POST /api/heartbeat`)
+Any script or custom agent can appear live in the studio with a single HTTP POST:
 
-### 4. Option C: Local Development Mode
-
-```powershell
-npm run dev
+```bash
+curl -X POST http://localhost:4173/api/heartbeat \
+  -H "Content-Type: application/json" \
+  -d '{
+    "id": "ci-worker-1",
+    "name": "Release Bot",
+    "source": "custom",
+    "project": "my-api",
+    "tool": "vitest",
+    "summary": "Running integration tests",
+    "needsApproval": false
+  }'
 ```
 
-- **Vite Dev UI:** `http://localhost:4173`
-- **Express + WebSocket Server:** `http://localhost:4174`
+---
+
+## Customizing & Sharing Skills (`tians-world.config.json`)
+
+Every project can define and share its own custom skills without modifying `tians-world-agent`:
+
+1. Copy [tians-world.config.example.json](tians-world.config.example.json) to `tians-world.config.json` in your repository root:
+
+```json
+{
+  "studioName": "My Team Studio",
+  "defaultProject": "my-app",
+  "customSkills": [
+    {
+      "name": "api-contract-check",
+      "description": "Verify OpenAPI/DTO parity between backend and frontend clients"
+    },
+    {
+      "name": "release-checklist",
+      "description": "Run typecheck, lint, unit tests, and migration safety checks before merge"
+    }
+  ]
+}
+```
+
+2. Commit `tians-world.config.json` and your `.agents/skills/` (or `.gemini/skills/` / `.claude/skills/`) folder to your repo so teammates automatically get the same studio skill routing when they clone your project.
 
 ---
 
@@ -151,23 +212,10 @@ npm run dev
 
 - **Move `Tian`:** `W A S D` or Arrow keys
 - **Interact (`E`):** Stand near any teammate or the coffee machine and press `E`
+- **Project Filter:** Filter teammates by repository (`All Projects` or specific project)
 - **Team Sync (`ON/OFF`):** Toggle dashed collaboration lines across rooms
 - **Customize Office:** Place plants, coffee tables, or whiteboards directly on the office map (saved in `localStorage`)
 - **Full Team (`ON/OFF`):** Toggle between showing all 28 studio specialists + live sessions or live sessions only
-- **View Roster / Department Pills:** Expand or filter teammates by department without covering the office canvas
-
----
-
-## Architecture & Data Flow
-
-1. **Session Watchers (`server/watchers/`):**
-   - `antigravityWatcher.ts` scans `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl` for sessions active within the last 10 minutes, extracts tool/approval state, and sanitizes summaries.
-   - `claudeWatcher.ts` scans `~/.claude/projects/` for active Claude Code sessions.
-2. **Role & Room Mapper (`server/roleMapper.ts`):** Maps tool names and context hints to `ITRole`, `ITDepartment`, `WorldZone`, and `AgentActivity`.
-3. **Shared Studio State (`server/studioState.ts`):** Combines live watched agents with the 28-specialist studio roster (`buildSnapshot()`), exposing `getDemoMode()` and `setDemoMode()`.
-4. **Dual Runtime Transports:**
-   - **Standalone (`server/index.ts`):** Express + WebSocket (`ws`) server broadcasting snapshots every 2 seconds and serving `dist/` in production (`--prod`).
-   - **MCP App (`server/mcpServer.ts`):** `@modelcontextprotocol/sdk` stdio server exposing `ui://tians-world/studio.html` (`vite-plugin-singlefile` bundle) and MCP tools over `postMessage` (`@modelcontextprotocol/ext-apps`).
 
 ---
 
@@ -178,8 +226,10 @@ npm run dev
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
 | `/api/health` | `GET` | Health check returning `{ ok, name, port }` |
-| `/api/state` | `GET` | Current `WorldSnapshot` (`agents`, `chat`, `demoMode`, `serverTime`, `buildId`) |
+| `/api/state` | `GET` | Current `WorldSnapshot` (`agents`, `chat`, `projects`, `discoveredSkills`, `demoMode`, `serverTime`, `buildId`) |
 | `/api/demo-mode` | `POST` | Toggle Full Team mode with JSON body `{ "enabled": true \| false }` |
+| `/api/heartbeat` | `POST` | Register/update any custom or external agent `{ id, name, source?, project?, tool?, summary?, needsApproval? }` |
+| `/api/heartbeat/:id` | `DELETE` | Remove a heartbeat agent from the studio |
 | `/ws` | `WS` | Live WebSocket stream pushing snapshots every 2 seconds |
 
 ### MCP Tools & Resources (Plugin Mode)
@@ -190,75 +240,32 @@ npm run dev
 | `open_studio` | Tool | Opens the studio UI in Antigravity's `aux_pane` and `global` sidebar |
 | `get_studio_state` | Tool | Returns current `WorldSnapshot` in `structuredContent` |
 | `set_demo_mode` | Tool | Toggles Full Team mode (`{ enabled: boolean }`) from the MCP App UI |
+| `report_agent_status` | Tool | Reports live status from any MCP-capable agent (`antigravity`, `codex`, `claude`, `cursor`, `gemini`, `custom`) |
 
 ### Environment Variables
 
 - `TIANS_WORLD_PORT` — Override server port (defaults to `4173` in `--prod` / `NODE_ENV=production`, or `4174` in dev).
+- `TIANS_WORLD_WORKSPACE` — Override workspace root scanned for `.agents/skills` and `tians-world.config.json`.
+- `TIANS_WORLD_CONFIG` — Explicit path to a custom `tians-world.config.json`.
 
 ---
 
 ## Scripts & Verification
 
-```powershell
-npm run typecheck   # Run strict TypeScript typecheck (tsc --noEmit)
-npm test            # Run Vitest unit tests (server/__tests__/roleMapper.test.ts)
-npm run build       # Build standalone production frontend (dist/)
-npm run build:mcp   # Build single-file MCP App UI + bundled mcp-server.mjs (dist-mcp/)
-npm run start       # Start production single-port server on port 4173
-npm run dev         # Start concurrent dev server (4174) + Vite (4173)
-```
-
----
-
-## Project Structure
-
-```text
-tians-world-agent/
-├── server/
-│   ├── studioState.ts                 # Shared snapshot state & 28-specialist roster
-│   ├── index.ts                       # Express + WebSocket server (serves dist/ in prod)
-│   ├── mcpServer.ts                   # MCP stdio server (ui://tians-world/studio.html)
-│   ├── roleMapper.ts                  # Tool & context -> department/room mapper
-│   ├── watchers/
-│   │   ├── antigravityWatcher.ts      # Reads ~/.gemini/antigravity/brain transcripts
-│   │   └── claudeWatcher.ts           # Reads ~/.claude/projects transcripts
-│   └── __tests__/roleMapper.test.ts   # Unit tests for role/zone inference
-├── src/
-│   ├── App.tsx                        # Main studio shell (MCP App + WebSocket bridge)
-│   ├── main.tsx                       # React entry point
-│   ├── index.css                      # Tailwind & base styles
-│   ├── types/agent.ts                 # Shared TypeScript interfaces
-│   └── components/
-│       ├── WorldCanvas.tsx            # Interactive pixel office canvas & player movement
-│       ├── DepartmentRoster.tsx       # Collapsible department filter & teammate pills
-│       ├── AgentInspector.tsx         # Teammate details & Style & Outfit customizer
-│       └── OfficeChatPanel.tsx        # Live Team Activity feed
-├── scripts/
-│   ├── ensure-running.ps1             # Idempotent port 4173 launcher
-│   ├── launch-hidden.vbs              # Hidden launcher for Windows startup
-│   └── install-builtin-service.ps1    # Registers Windows Task Scheduler job
-├── public/
-│   ├── manifest.json                  # PWA web app manifest
-│   └── icon.svg                       # Pixel studio icon
-├── docs/
-│   └── images/                        # README screenshots (studio-overview.png, studio-inspector.jpg)
-├── .gitignore                         # Excludes node_modules, dist, dist-mcp, .env, logs
-├── package.json
-├── tsconfig.json
-├── vite.config.ts                     # Web dev/prod Vite config
-└── vite.mcp.config.ts                 # Single-file MCP App Vite config
+```bash
+npm run typecheck     # Run strict TypeScript typecheck (tsc --noEmit)
+npm test              # Run Vitest unit tests
+npm run build         # Build standalone production frontend (dist/)
+npm run build:mcp     # Build single-file MCP App UI + bundled mcp-server.mjs (dist-mcp/)
+npm run setup:plugin  # Install/update Antigravity plugin + print Codex/Claude/Cursor configs
+npm run start         # Start production single-port server on port 4173
+npm run dev           # Start concurrent dev server (4174) + Vite (4173)
 ```
 
 ---
 
 ## Troubleshooting
 
-- **Plugin not visible in Antigravity yet:** After running `npm run build` and `npm run build:mcp`, restart Antigravity once so it scans `%USERPROFILE%\.gemini\config\plugins\tians-world-studio\`.
-- **Port `4173` not responding in standalone mode:** Run `Start-ScheduledTask -TaskName "TiansWorldAgent"` in PowerShell, or run `.\scripts\ensure-running.ps1`.
-- **No live teammates showing:** Toggle **Full Team: ON** in the top bar, or start an active conversation in Antigravity / Claude Code (sessions idle >45s move to `Coffee & Breakroom`; sessions inactive >10m are hidden).
-
----
-
-## Author
-
-Made with care by **Christian Cleofas (Tian)**.
+- **Studio shows "Waiting for live sessions" instead of my agent:** Ensure your tool's session directory exists (`~/.gemini/antigravity/brain`, `~/.claude/projects`, `~/.codex/sessions`, or `~/.cursor/projects`) or send a heartbeat via `POST /api/heartbeat` or MCP `report_agent_status`.
+- **Antigravity plugin not showing after `npm run setup:plugin`:** Restart Antigravity once after running `npm run build:mcp && npm run setup:plugin`.
+- **Port `4173` already in use:** Set `TIANS_WORLD_PORT=4180 npm run start` (or `$env:TIANS_WORLD_PORT=4180; npm run start` in PowerShell).

@@ -2,6 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { OfficeChatMessage, WorldAgent } from '../../src/types/agent.ts';
 import { formatToolBubble, inferRoleFromContext } from '../roleMapper.ts';
+import {
+  ACTIVE_WINDOW_MS,
+  IDLE_THRESHOLD_MS,
+  detectProjectFromText,
+  readTailLines,
+  sanitizeSummary,
+} from './utils.ts';
 
 interface TranscriptEntry {
   timestamp?: string;
@@ -14,26 +21,7 @@ interface TranscriptEntry {
   summary?: string;
   content?: unknown;
   text?: string;
-}
-
-const ACTIVE_WINDOW_MS = 10 * 60 * 1000;
-
-function readTailLines(filePath: string, maxBytes = 64 * 1024): string[] {
-  try {
-    const stat = fs.statSync(filePath);
-    if (!stat.isFile() || stat.size === 0) return [];
-    const start = Math.max(0, stat.size - maxBytes);
-    const fd = fs.openSync(filePath, 'r');
-    try {
-      const buf = Buffer.alloc(stat.size - start);
-      fs.readSync(fd, buf, 0, buf.length, start);
-      return buf.toString('utf-8').split(/\r?\n/).filter(Boolean);
-    } finally {
-      fs.closeSync(fd);
-    }
-  } catch {
-    return [];
-  }
+  cwd?: string;
 }
 
 function extractText(entry: TranscriptEntry): string {
@@ -53,16 +41,6 @@ function extractText(entry: TranscriptEntry): string {
       .trim();
   }
   return '';
-}
-
-function sanitizeSummary(raw: string): string {
-  const cleaned = raw
-    .replace(/Created At:\s*\S+/gi, '')
-    .replace(/Completed At:\s*\S+/gi, '')
-    .replace(/[A-Za-z]:\\[^\s)]+/g, 'project files')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cleaned ? cleaned.slice(0, 140) : 'Working on active project tasks';
 }
 
 export function scanAntigravitySessions(brainDir: string): {
@@ -106,6 +84,7 @@ export function scanAntigravitySessions(brainDir: string): {
     let lastTool: string | null = null;
     let lastToolSummary = '';
     let lastText = '';
+    let detectedProject = 'default-workspace';
     let needsApproval = false;
     let agentLabel = `AGY-${convId.slice(0, 6)}`;
 
@@ -118,12 +97,19 @@ export function scanAntigravitySessions(brainDir: string): {
           lastToolSummary = parsed.toolSummary || '';
           needsApproval = tName === 'ask_question';
         }
+        if (parsed.cwd) {
+          const fromCwd = detectProjectFromText(parsed.cwd, '');
+          if (fromCwd) detectedProject = fromCwd;
+        }
         const txt = extractText(parsed);
         if (txt) {
+          const fromTxt = detectProjectFromText(txt, '');
+          if (fromTxt) detectedProject = fromTxt;
+
           lastText = sanitizeSummary(txt);
           if (
             txt.toLowerCase().includes('awaiting approval') ||
-            txt.toLowerCase().includes('approve mo ba')
+            txt.toLowerCase().includes('waiting for approval')
           ) {
             needsApproval = true;
           }
@@ -137,7 +123,7 @@ export function scanAntigravitySessions(brainDir: string): {
       }
     }
 
-    const isIdle = now - mtimeMs > 45_000;
+    const isIdle = now - mtimeMs > IDLE_THRESHOLD_MS;
     const mapped = inferRoleFromContext(agentLabel, lastTool, lastText);
     const zone = needsApproval
       ? 'town-hall'
@@ -165,7 +151,7 @@ export function scanAntigravitySessions(brainDir: string): {
           ? 'Waiting for next task'
           : formatToolBubble(lastTool, lastToolSummary),
       lastSummary: lastText || 'Working on active project tasks',
-      project: 'san-fabian-lgu-automation',
+      project: detectedProject,
       updatedAt: mtimeMs,
       needsApproval,
     };

@@ -5,7 +5,14 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { WebSocketServer, WebSocket } from 'ws';
-import { buildSnapshot, getDemoMode, setDemoMode } from './studioState.ts';
+import {
+  buildSnapshot,
+  getDemoMode,
+  removeHeartbeatAgent,
+  setDemoMode,
+  upsertHeartbeatAgent,
+  type HeartbeatPayload,
+} from './studioState.ts';
 
 const IS_PROD = process.argv.includes('--prod') || process.env.NODE_ENV === 'production';
 const PORT = Number(process.env.TIANS_WORLD_PORT ?? (IS_PROD ? 4173 : 4174));
@@ -29,6 +36,23 @@ app.post('/api/demo-mode', (req, res) => {
   setDemoMode(enabled);
   broadcastSnapshot();
   res.json({ ok: true, demoMode: getDemoMode() });
+});
+
+app.post('/api/heartbeat', (req, res) => {
+  const body = (req.body ?? {}) as Partial<HeartbeatPayload>;
+  if (!body.id || typeof body.id !== 'string' || !body.name || typeof body.name !== 'string') {
+    res.status(400).json({ ok: false, error: 'Both "id" and "name" string fields are required.' });
+    return;
+  }
+  const agent = upsertHeartbeatAgent(body as HeartbeatPayload);
+  broadcastSnapshot();
+  res.json({ ok: true, agent });
+});
+
+app.delete('/api/heartbeat/:id', (req, res) => {
+  const removed = removeHeartbeatAgent(req.params.id);
+  if (removed) broadcastSnapshot();
+  res.json({ ok: true, removed });
 });
 
 if (IS_PROD && fs.existsSync(path.join(DIST_DIR, 'index.html'))) {

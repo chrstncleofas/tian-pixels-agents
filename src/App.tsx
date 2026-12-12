@@ -38,6 +38,7 @@ function playSoftChime(kind: 'approval' | 'done'): void {
 export default function App() {
   const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(null);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [selectedProject, setSelectedProject] = useState<string>('ALL');
   const [connected, setConnected] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [showSwarmLinks, setShowSwarmLinks] = useState(true);
@@ -238,7 +239,14 @@ export default function App() {
     };
   }, [isMcpHost, soundEnabled]);
 
-  const agents = snapshot?.agents ?? [];
+  const allAgents = snapshot?.agents ?? [];
+  const projects = snapshot?.projects ?? [];
+  const activeProjectFilter =
+    selectedProject !== 'ALL' && projects.includes(selectedProject) ? selectedProject : 'ALL';
+  const agents =
+    activeProjectFilter === 'ALL'
+      ? allAgents
+      : allAgents.filter((a) => a.project === activeProjectFilter);
   const selectedAgent: WorldAgent | null =
     agents.find((a) => a.id === selectedAgentId) ?? agents[0] ?? null;
 
@@ -296,6 +304,20 @@ export default function App() {
               />
               {connected ? 'Office Live' : 'Reconnecting...'}
             </span>
+
+            <select
+              aria-label="Project Filter"
+              value={activeProjectFilter}
+              onChange={(e) => setSelectedProject(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200"
+            >
+              <option value="ALL">All Projects ({allAgents.length})</option>
+              {projects.map((proj) => (
+                <option key={proj} value={proj}>
+                  Project: {proj}
+                </option>
+              ))}
+            </select>
 
             <select
               aria-label="Office Theme"

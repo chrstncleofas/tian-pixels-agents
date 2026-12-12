@@ -1,0 +1,14 @@
+{
+  "studioName": "My Team Studio",
+  "defaultProject": "my-app",
+  "customSkills": [
+    {
+      "name": "api-contract-check",
+      "description": "Verify OpenAPI/DTO parity between backend and frontend clients"
+    },
+    {
+      "name": "release-checklist",
+      "description": "Run typecheck, lint, unit tests, and migration safety checks before merge"
+    }
+  ]
+}

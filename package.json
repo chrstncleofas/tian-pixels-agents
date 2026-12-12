@@ -8,6 +8,7 @@
     "dev": "concurrently -n SERVER,WEB -c cyan,green \"tsx watch server/index.ts\" \"vite\"",
     "build": "vite build",
     "build:mcp": "vite build --config vite.mcp.config.ts && esbuild server/mcpServer.ts --bundle --platform=node --format=esm --outfile=dist-mcp/mcp-server.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
+    "setup:plugin": "node scripts/setup-plugin.mjs",
     "start": "tsx server/index.ts --prod",
     "server": "tsx server/index.ts",
     "typecheck": "tsc --noEmit",

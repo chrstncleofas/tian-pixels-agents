@@ -2,10 +2,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { OfficeChatMessage, WorldAgent } from '../../src/types/agent.ts';
 import { formatToolBubble, inferRoleFromContext } from '../roleMapper.ts';
+import {
+  ACTIVE_WINDOW_MS,
+  IDLE_THRESHOLD_MS,
+  extractProjectFromCwd,
+  readTailLines,
+  sanitizeSummary,
+} from './utils.ts';
 
 interface ClaudeLogLine {
   type?: string;
   timestamp?: string;
+  cwd?: string;
   message?: {
     role?: string;
     content?: Array<{
@@ -16,24 +24,10 @@ interface ClaudeLogLine {
   };
 }
 
-const ACTIVE_WINDOW_MS = 10 * 60 * 1000;
-
-function readTail(filePath: string, maxBytes = 48 * 1024): string[] {
-  try {
-    const stat = fs.statSync(filePath);
-    if (!stat.isFile() || stat.size === 0) return [];
-    const start = Math.max(0, stat.size - maxBytes);
-    const fd = fs.openSync(filePath, 'r');
-    try {
-      const buf = Buffer.alloc(stat.size - start);
-      fs.readSync(fd, buf, 0, buf.length, start);
-      return buf.toString('utf-8').split(/\r?\n/).filter(Boolean);
-    } finally {
-      fs.closeSync(fd);
-    }
-  } catch {
-    return [];
-  }
+function cleanClaudeProjectName(rawDirName: string): string {
+  // Claude project dirs look like "C--Users-Dev-Projects-my-app" or "-Users-dev-my-app"
+  const parts = rawDirName.split(/[-_]{1,2}/).filter(Boolean);
+  return parts[parts.length - 1] || rawDirName;
 }
 
 export function scanClaudeSessions(claudeProjectsDir: string): {
@@ -78,13 +72,17 @@ export function scanClaudeSessions(claudeProjectsDir: string): {
       }
       if (now - mtimeMs > ACTIVE_WINDOW_MS) continue;
 
-      const lines = readTail(filePath);
+      const lines = readTailLines(filePath, 48 * 1024);
       let lastTool: string | null = null;
       let lastText = '';
+      let projectName = cleanClaudeProjectName(projDir.name);
 
       for (const line of lines.slice(-20)) {
         try {
           const parsed = JSON.parse(line) as ClaudeLogLine;
+          if (parsed.cwd) {
+            projectName = extractProjectFromCwd(parsed.cwd, projectName);
+          }
           const contents = parsed.message?.content;
           if (Array.isArray(contents)) {
             for (const block of contents) {
@@ -92,7 +90,7 @@ export function scanClaudeSessions(claudeProjectsDir: string): {
                 lastTool = block.name;
               }
               if (block.type === 'text' && block.text) {
-                lastText = block.text.slice(0, 200);
+                lastText = sanitizeSummary(block.text.slice(0, 200));
               }
             }
           }
@@ -101,7 +99,7 @@ export function scanClaudeSessions(claudeProjectsDir: string): {
         }
       }
 
-      const isIdle = now - mtimeMs > 45_000;
+      const isIdle = now - mtimeMs > IDLE_THRESHOLD_MS;
       const mapped = inferRoleFromContext(file.name, lastTool, lastText);
       const shortId = file.name.replace('.jsonl', '').slice(0, 6);
       const agent: WorldAgent = {
@@ -114,8 +112,8 @@ export function scanClaudeSessions(claudeProjectsDir: string): {
         activity: isIdle ? 'idle' : mapped.activity,
         currentTool: isIdle ? null : lastTool,
         statusBubble: isIdle ? 'Resting at Coffee Lounge' : formatToolBubble(lastTool),
-        lastSummary: lastText || `Session in ${projDir.name}`,
-        project: projDir.name,
+        lastSummary: lastText || `Session in ${projectName}`,
+        project: projectName,
         updatedAt: mtimeMs,
         needsApproval: false,
       };

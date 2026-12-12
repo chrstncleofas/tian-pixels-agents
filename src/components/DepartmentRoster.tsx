@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Users } from 'lucide-react';
-import type { AgentActivity, ITDepartment, WorldAgent } from '../types/agent';
+import type { AgentActivity, AgentSource, ITDepartment, WorldAgent } from '../types/agent';
 
 interface DepartmentRosterProps {
   agents: WorldAgent[];
@@ -47,12 +47,19 @@ const ACTIVITY_LABELS: Record<AgentActivity, string> = {
   idle: 'On break',
 };
 
+const SOURCE_BADGES: Record<AgentSource, string> = {
+  antigravity: 'AGY',
+  codex: 'CODEX',
+  claude: 'CLAUDE',
+  cursor: 'CURSOR',
+  gemini: 'GEMINI',
+  custom: 'CUSTOM',
+  demo: 'TEAM',
+};
+
 function formatHumanName(agent: WorldAgent): string {
   if (agent.name.startsWith('AGY-')) {
-    return "Tian's Assistant";
-  }
-  if (agent.name.startsWith('Claude-')) {
-    return 'Claude Partner';
+    return `Antigravity (${agent.name.slice(4)})`;
   }
   return agent.name;
 }
@@ -161,6 +168,9 @@ export function DepartmentRoster({
                   }`}
                 />
                 <span className="font-medium">{formatHumanName(agent)}</span>
+                <span className="rounded bg-slate-900/90 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-sky-300">
+                  {SOURCE_BADGES[agent.source]}
+                </span>
                 <span className="rounded-md bg-slate-800/80 px-1.5 py-0.5 text-[10px] text-slate-400">
                   {ACTIVITY_LABELS[agent.activity]}
                 </span>

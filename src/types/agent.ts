@@ -1,4 +1,11 @@
-export type AgentSource = 'antigravity' | 'claude' | 'demo';
+export type AgentSource =
+  | 'antigravity'
+  | 'codex'
+  | 'claude'
+  | 'cursor'
+  | 'gemini'
+  | 'custom'
+  | 'demo';
 
 export type ITRole =
   | 'CTO'
@@ -63,14 +70,24 @@ export interface OfficeChatMessage {
   timestamp: number;
 }
 
+export interface StudioSkillEntry {
+  name: string;
+  description: string;
+  source: 'workspace' | 'config';
+}
+
 export interface WorldSnapshot {
   agents: WorldAgent[];
   chat: OfficeChatMessage[];
   demoMode: boolean;
   serverTime: number;
   buildId?: string;
+  projects: string[];
+  discoveredSkills: StudioSkillEntry[];
   watchedPaths: {
     antigravity: string;
     claude: string;
+    codex: string;
+    cursor: string;
   };
 }

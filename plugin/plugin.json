@@ -1,0 +1,14 @@
+{
+  "name": "tians-world-studio",
+  "displayName": "Tian's World Studio",
+  "version": "1.1.0",
+  "description": "Live pixel-art digital IT studio for Antigravity, Codex, Claude Code, Cursor, and custom AI agents: watch your team collaborate across projects in real time.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open Tian's World Studio in the side pane",
+    "Check who is active in Tian's World Studio right now",
+    "Show me the full 28-person studio team"
+  ],
+  "category": "Developer Tools",
+  "keywords": ["tians-world", "pixel-office", "team-monitor", "mcp-app", "multi-agent"]
+}

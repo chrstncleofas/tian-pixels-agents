@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { buildSnapshot, setDemoMode } from './studioState.ts';
+import { buildSnapshot, setDemoMode, upsertHeartbeatAgent } from './studioState.ts';
 
 const APP_URI = 'ui://tians-world/studio.html';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -126,6 +126,43 @@ server.registerTool(
         {
           type: 'text',
           text: `Full studio team is now ${snap.demoMode ? 'ON' : 'OFF'}.`,
+        },
+      ],
+      structuredContent: snap as unknown as Record<string, unknown>,
+    };
+  },
+);
+
+server.registerTool(
+  'report_agent_status',
+  {
+    title: 'Report Agent Status',
+    description:
+      'Report live status from any AI agent (Antigravity, Codex, Claude, Cursor, or custom script) into Tian\'s World Studio.',
+    inputSchema: {
+      id: z.string().min(1),
+      name: z.string().min(1),
+      source: z.enum(['antigravity', 'codex', 'claude', 'cursor', 'gemini', 'custom']).optional(),
+      project: z.string().optional(),
+      tool: z.string().optional(),
+      summary: z.string().optional(),
+      statusBubble: z.string().optional(),
+      needsApproval: z.boolean().optional(),
+    },
+    _meta: {
+      ui: {
+        visibility: ['app', 'model'],
+      },
+    },
+  },
+  async (args) => {
+    const agent = upsertHeartbeatAgent(args);
+    const snap = buildSnapshot();
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Updated ${agent.name} (${agent.source}) in ${agent.project}: ${agent.statusBubble}`,
         },
       ],
       structuredContent: snap as unknown as Record<string, unknown>,

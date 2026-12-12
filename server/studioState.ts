@@ -1,15 +1,42 @@
 ﻿import os from 'node:os';
 import path from 'node:path';
-import type { OfficeChatMessage, WorldAgent, WorldSnapshot } from '../src/types/agent.ts';
+import type {
+  AgentActivity,
+  AgentSource,
+  OfficeChatMessage,
+  WorldAgent,
+  WorldSnapshot,
+} from '../src/types/agent.ts';
+import { formatToolBubble, inferRoleFromContext } from './roleMapper.ts';
+import { discoverWorkspaceSkills } from './studioConfig.ts';
 import { scanAntigravitySessions } from './watchers/antigravityWatcher.ts';
 import { scanClaudeSessions } from './watchers/claudeWatcher.ts';
+import { scanCodexSessions } from './watchers/codexWatcher.ts';
+import { scanCursorSessions } from './watchers/cursorWatcher.ts';
+import { ACTIVE_WINDOW_MS, IDLE_THRESHOLD_MS, sanitizeSummary } from './watchers/utils.ts';
 
 const BUILD_ID = String(Date.now());
 const HOME_DIR = os.homedir();
 const ANTIGRAVITY_BRAIN_DIR = path.join(HOME_DIR, '.gemini', 'antigravity', 'brain');
 const CLAUDE_PROJECTS_DIR = path.join(HOME_DIR, '.claude', 'projects');
+const CODEX_SESSIONS_DIR = path.join(HOME_DIR, '.codex', 'sessions');
+const CURSOR_PROJECTS_DIR = path.join(HOME_DIR, '.cursor', 'projects');
 
 let demoMode = false;
+
+export interface HeartbeatPayload {
+  id: string;
+  name: string;
+  source?: AgentSource;
+  project?: string;
+  tool?: string | null;
+  summary?: string;
+  statusBubble?: string;
+  needsApproval?: boolean;
+  activity?: AgentActivity;
+}
+
+const heartbeatStore = new Map<string, { agent: WorldAgent; chat: OfficeChatMessage }>();
 
 export function getDemoMode(): boolean {
   return demoMode;
@@ -19,37 +46,121 @@ export function setDemoMode(enabled: boolean): void {
   demoMode = enabled;
 }
 
+export function upsertHeartbeatAgent(payload: HeartbeatPayload): WorldAgent {
+  const now = Date.now();
+  const safeId = String(payload.id).trim().slice(0, 80);
+  const safeName = String(payload.name).trim().slice(0, 40) || safeId;
+  const source: AgentSource = payload.source ?? 'custom';
+  const project = String(payload.project ?? 'default-workspace').trim().slice(0, 64) || 'default-workspace';
+  const tool = payload.tool ? String(payload.tool).slice(0, 48) : null;
+  const summary = sanitizeSummary(String(payload.summary ?? `Active in ${project}`));
+  const needsApproval = Boolean(payload.needsApproval);
+
+  const mapped = inferRoleFromContext(safeName, tool, summary);
+  const activity: AgentActivity = needsApproval
+    ? 'waiting-approval'
+    : payload.activity ?? mapped.activity;
+  const zone = needsApproval ? 'town-hall' : mapped.zone;
+  const statusBubble =
+    payload.statusBubble?.trim().slice(0, 96) ||
+    (needsApproval ? 'Needs your approval!' : formatToolBubble(tool, summary));
+
+  const agent: WorldAgent = {
+    id: safeId,
+    name: safeName,
+    source,
+    role: mapped.role,
+    department: mapped.department,
+    zone,
+    activity,
+    currentTool: tool,
+    statusBubble,
+    lastSummary: summary,
+    project,
+    updatedAt: now,
+    needsApproval,
+  };
+
+  const chat: OfficeChatMessage = {
+    id: `chat-hb-${safeId}-${Math.floor(now / 1000)}`,
+    agentId: safeId,
+    agentName: safeName,
+    role: mapped.role,
+    source,
+    text: statusBubble,
+    kind: needsApproval ? 'approval' : tool ? 'tool' : 'info',
+    timestamp: now,
+  };
+
+  heartbeatStore.set(safeId, { agent, chat });
+  return agent;
+}
+
+export function removeHeartbeatAgent(id: string): boolean {
+  return heartbeatStore.delete(id);
+}
+
+function getActiveHeartbeats(now: number): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
+  const agents: WorldAgent[] = [];
+  const chat: OfficeChatMessage[] = [];
+
+  for (const [id, entry] of heartbeatStore.entries()) {
+    const age = now - entry.agent.updatedAt;
+    if (age > ACTIVE_WINDOW_MS) {
+      heartbeatStore.delete(id);
+      continue;
+    }
+    const isIdle = age > IDLE_THRESHOLD_MS && !entry.agent.needsApproval;
+    agents.push(
+      isIdle
+        ? {
+            ...entry.agent,
+            zone: 'coffee-lounge',
+            activity: 'idle',
+            currentTool: null,
+            statusBubble: 'Waiting for next task',
+          }
+        : entry.agent,
+    );
+    chat.push(entry.chat);
+  }
+
+  return { agents, chat };
+}
+
 function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
   const now = Date.now();
+  const demoProject = 'my-app-workspace';
+
   const agents: WorldAgent[] = [
-    // 1. Leadership Suite (4): CEO, CTO, Manager, Release Lead
+    // 1. Leadership Suite (4)
     {
       id: 'demo-ceo',
-      name: 'CEO / Product Lead',
+      name: 'Product Lead',
       source: 'demo',
       role: 'CTO',
       department: 'Executive & Architecture',
       zone: 'town-hall',
       activity: 'waiting-approval',
       currentTool: 'Project Roadmap',
-      statusBubble: 'Plan ready for your go-signal!',
-      lastSummary: 'Reviewing goals, priorities, and citizen experience',
-      project: 'san-fabian-lgu-automation',
+      statusBubble: 'Spec ready for your go-signal!',
+      lastSummary: 'Reviewing feature scope, priorities, and acceptance criteria',
+      project: demoProject,
       updatedAt: now,
       needsApproval: true,
     },
     {
       id: 'demo-cto',
-      name: 'CTO / Architect',
+      name: 'System Architect',
       source: 'demo',
       role: 'CTO',
       department: 'Executive & Architecture',
       zone: 'town-hall',
       activity: 'planning',
-      currentTool: 'System Design',
-      statusBubble: 'Mapping architecture & safety',
-      lastSummary: 'Connecting database, APIs, and portal workflows',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Architecture',
+      statusBubble: 'Mapping APIs & data boundaries',
+      lastSummary: 'Designing service contracts, schemas, and auth flows',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
@@ -63,8 +174,8 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
       activity: 'planning',
       currentTool: 'Team Sync',
       statusBubble: 'Coordinating all departments',
-      lastSummary: 'Assigning parallel tasks across Design, Dev, Security & QA',
-      project: 'san-fabian-lgu-automation',
+      lastSummary: 'Dispatching parallel tasks across Design, Dev, Security & QA',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
@@ -77,14 +188,14 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
       zone: 'town-hall',
       activity: 'planning',
       currentTool: 'Release Checklist',
-      statusBubble: 'Reviewing launch readiness',
-      lastSummary: 'Checking merge readiness, backups, and sign-offs',
-      project: 'san-fabian-lgu-automation',
+      statusBubble: 'Checking merge readiness',
+      lastSummary: 'Verifying typecheck, test suite, and rollback safety',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
 
-    // 2. Senior Builders (4): Backend, Frontend, Payments, PDF & Workflows
+    // 2. Senior Builders (4)
     {
       id: 'demo-senior-be',
       name: 'Backend Developer',
@@ -95,8 +206,8 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
       activity: 'coding',
       currentTool: 'Server & Database',
       statusBubble: 'Building reliable server APIs',
-      lastSummary: 'Handling transactions, approvals, and data integrity',
-      project: 'san-fabian-lgu-automation',
+      lastSummary: 'Implementing transactions, validation, and data persistence',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
@@ -108,45 +219,45 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
       department: 'Engineering',
       zone: 'forge',
       activity: 'coding',
-      currentTool: 'Web Screens',
-      statusBubble: 'Connecting portal & admin views',
-      lastSummary: 'Keeping Business, Building, and Occupancy pages in sync',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Web App',
+      statusBubble: 'Connecting client state & views',
+      lastSummary: 'Building responsive React components and typed API hooks',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-senior-pay',
-      name: 'Payments & OR Dev',
+      id: 'demo-senior-api',
+      name: 'API & Integrations Dev',
       source: 'demo',
       role: 'Senior Software Engineer',
       department: 'Engineering',
       zone: 'forge',
       activity: 'coding',
-      currentTool: 'Payments & OR',
-      statusBubble: 'Checking exact centavo math',
-      lastSummary: 'Verifying Treasury receipts, penalties, and online payments',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Integrations',
+      statusBubble: 'Syncing webhooks & retries',
+      lastSummary: 'Hardening idempotency keys and external webhook handlers',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-senior-pdf',
-      name: 'PDF & Workflow Dev',
+      id: 'demo-senior-data',
+      name: 'Data & Jobs Dev',
       source: 'demo',
       role: 'Senior Software Engineer',
       department: 'Engineering',
       zone: 'forge',
       activity: 'coding',
-      currentTool: 'Permit Printouts',
-      statusBubble: 'Aligning printable permits',
-      lastSummary: 'Updating official Business & Mayor Clearance PDF forms',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Background Jobs',
+      statusBubble: 'Optimizing async workers',
+      lastSummary: 'Tuning queue workers, exports, and scheduled tasks',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
 
-    // 3. App Builders — UI/UX, Graphic Design, Mobile & Compliance Copy (4)
+    // 3. App Builders (4)
     {
       id: 'demo-uiux',
       name: 'UI/UX Designer',
@@ -157,182 +268,182 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
       activity: 'coding',
       currentTool: 'UI/UX Design',
       statusBubble: 'Crafting clean screen layouts',
-      lastSummary: 'Improving spacing, cards, and user-friendly flows',
-      project: 'san-fabian-lgu-automation',
+      lastSummary: 'Refining spacing, accessible contrast, and empty states',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-graphic',
-      name: 'Graphic Designer',
-      source: 'demo',
-      role: 'Junior Software Engineer',
-      department: 'Engineering',
-      zone: 'dev-desks',
-      activity: 'coding',
-      currentTool: 'Visual Assets',
-      statusBubble: 'Designing icons & banners',
-      lastSummary: 'Creating LGU branding, PWA icons, and visual polish',
-      project: 'san-fabian-lgu-automation',
-      updatedAt: now,
-      needsApproval: false,
-    },
-    {
-      id: 'demo-mobile-ui',
+      id: 'demo-mobile',
       name: 'Mobile Layout Dev',
       source: 'demo',
       role: 'Junior Software Engineer',
       department: 'Engineering',
       zone: 'dev-desks',
       activity: 'coding',
-      currentTool: 'Phone Responsive',
-      statusBubble: 'Tuning phone & tablet views',
-      lastSummary: 'Ensuring zero horizontal scroll and easy tap buttons',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Responsive UI',
+      statusBubble: 'Polishing mobile & tablet views',
+      lastSummary: 'Testing 320px to 1440px breakpoints with zero overflow',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-copy-compliance',
-      name: 'Compliance & Copy',
+      id: 'demo-design-sys',
+      name: 'Design System Dev',
       source: 'demo',
       role: 'Junior Software Engineer',
       department: 'Engineering',
       zone: 'dev-desks',
       activity: 'coding',
-      currentTool: 'Plain Language',
-      statusBubble: 'Simplifying labels & wording',
-      lastSummary: 'Making buttons, alerts, and forms clear for everyone',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Component Library',
+      statusBubble: 'Aligning reusable components',
+      lastSummary: 'Standardizing tokens, icons, and interactive states',
+      project: demoProject,
+      updatedAt: now,
+      needsApproval: false,
+    },
+    {
+      id: 'demo-docs-copy',
+      name: 'DX & Docs Writer',
+      source: 'demo',
+      role: 'Junior Software Engineer',
+      department: 'Engineering',
+      zone: 'dev-desks',
+      activity: 'coding',
+      currentTool: 'Developer Docs',
+      statusBubble: 'Writing clear user & API docs',
+      lastSummary: 'Updating README guides, error messages, and onboarding notes',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
 
     // 4. Planning & Research (4)
     {
-      id: 'demo-ba-research',
-      name: 'Planning Researcher',
+      id: 'demo-researcher',
+      name: 'Codebase Researcher',
       source: 'demo',
       role: 'BA / Systems Analyst',
       department: 'Research & BA',
       zone: 'mage-tower',
       activity: 'researching',
-      currentTool: 'Project Memory',
-      statusBubble: 'Checking project history & impact',
-      lastSummary: 'Reviewing past fixes and connected modules before edits',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Codebase Map',
+      statusBubble: 'Tracing dependencies & callers',
+      lastSummary: 'Mapping affected modules before edits begin',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-ba-ebpl',
-      name: 'Business Process BA',
+      id: 'demo-ba',
+      name: 'Product Analyst',
       source: 'demo',
       role: 'BA / Systems Analyst',
       department: 'Research & BA',
       zone: 'mage-tower',
       activity: 'researching',
-      currentTool: 'Permit Workflow',
-      statusBubble: 'Verifying 10-step permit rules',
-      lastSummary: 'Checking Business Permit, assessment, and Treasury steps',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Requirements',
+      statusBubble: 'Validating edge cases',
+      lastSummary: 'Checking user flows, permissions, and state transitions',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-ba-bpco',
-      name: 'Permit Parity BA',
+      id: 'demo-parity',
+      name: 'Contract Parity Analyst',
       source: 'demo',
       role: 'BA / Systems Analyst',
       department: 'Research & BA',
       zone: 'mage-tower',
       activity: 'researching',
-      currentTool: 'Consistency Check',
-      statusBubble: 'Matching Building & Occupancy',
-      lastSummary: 'Keeping Citizen Portal, Admin Dashboard, and Print aligned',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'API Parity',
+      statusBubble: 'Verifying client-server types',
+      lastSummary: 'Comparing request/response payloads across frontend and backend',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-ba-docs',
+      id: 'demo-docs',
       name: 'Docs Researcher',
       source: 'demo',
       role: 'BA / Systems Analyst',
       department: 'Research & BA',
       zone: 'mage-tower',
       activity: 'researching',
-      currentTool: 'Reference Docs',
-      statusBubble: 'Checking official guidelines',
-      lastSummary: 'Confirming best practices before implementation',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'SDK & Docs Lookup',
+      statusBubble: 'Checking latest library APIs',
+      lastSummary: 'Verifying framework docs and best practices',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
 
     // 5. Systems & Security (4)
     {
-      id: 'demo-it-sec',
+      id: 'demo-sec',
       name: 'System Security',
       source: 'demo',
       role: 'IT / DevOps',
       department: 'IT & Infrastructure',
       zone: 'server-room',
       activity: 'ops',
-      currentTool: 'Access Security',
-      statusBubble: 'Guarding login & permissions',
-      lastSummary: 'Enforcing role checks and protecting private user data',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Auth & RBAC',
+      statusBubble: 'Hardening API boundaries',
+      lastSummary: 'Enforcing server-side auth, RBAC, and input validation',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-it-db',
-      name: 'Database & Backup',
+      id: 'demo-db',
+      name: 'Database & Migrations',
       source: 'demo',
       role: 'IT / DevOps',
       department: 'IT & Infrastructure',
       zone: 'server-room',
       activity: 'ops',
-      currentTool: 'Database Safety',
-      statusBubble: 'Protecting database updates',
-      lastSummary: 'Keeping schema changes safe and backward-compatible',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Schema & Migrations',
+      statusBubble: 'Checking migration safety',
+      lastSummary: 'Ensuring backward-compatible expand-first DB migrations',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-it-compliance',
-      name: 'Compliance & Audit',
+      id: 'demo-devops',
+      name: 'DevOps & CI/CD',
       source: 'demo',
       role: 'IT / DevOps',
       department: 'IT & Infrastructure',
       zone: 'server-room',
       activity: 'ops',
-      currentTool: 'Audit Trail',
-      statusBubble: 'Checking secret & log rules',
-      lastSummary: 'Preventing key leaks and keeping approval logs append-only',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Build & Pipelines',
+      statusBubble: 'Monitoring build health',
+      lastSummary: 'Keeping containers, env config, and CI checks green',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-it-media',
-      name: 'Media & File Ops',
+      id: 'demo-secrets',
+      name: 'Secrets & Compliance',
       source: 'demo',
       role: 'IT / DevOps',
       department: 'IT & Infrastructure',
       zone: 'server-room',
       activity: 'ops',
-      currentTool: 'File Uploads',
-      statusBubble: 'Securing document uploads',
-      lastSummary: 'Checking file size/type limits and safe download links',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Secret Scan',
+      statusBubble: 'Scanning for leaked keys',
+      lastSummary: 'Verifying zero hardcoded credentials or unsafe logs',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
 
-    // 6. QA & Testing — Quality Checks (4) + Live App Testing (4)
+    // 6. Quality Checks (4)
     {
       id: 'demo-qa-tester',
       name: 'QA Tester',
@@ -342,57 +453,59 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
       zone: 'proving-grounds',
       activity: 'testing',
       currentTool: 'Automated Tests',
-      statusBubble: 'Running automated test suites',
-      lastSummary: 'Verifying core workflows and regression checks',
-      project: 'san-fabian-lgu-automation',
+      statusBubble: 'Running unit & integration tests',
+      lastSummary: 'Executing test suites and verifying edge cases',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-qa-quality',
+      id: 'demo-qa-lint',
       name: 'Code Quality Guard',
       source: 'demo',
       role: 'QA / Verifier',
       department: 'QA & Verification',
       zone: 'proving-grounds',
       activity: 'testing',
-      currentTool: 'Quality Check',
-      statusBubble: 'Checking code cleanliness',
-      lastSummary: 'Making sure builds are clean with zero warnings',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Typecheck & Lint',
+      statusBubble: 'Checking types & lint rules',
+      lastSummary: 'Running strict TypeScript and ESLint verification',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-qa-api',
+      id: 'demo-qa-sec',
       name: 'Security QA Tester',
       source: 'demo',
       role: 'QA / Verifier',
       department: 'QA & Verification',
       zone: 'proving-grounds',
       activity: 'testing',
-      currentTool: 'Permission Tests',
-      statusBubble: 'Testing access & error masks',
-      lastSummary: 'Verifying unauthorized requests are cleanly blocked',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'AuthZ Tests',
+      statusBubble: 'Testing 401/403 boundaries',
+      lastSummary: 'Verifying unauthorized requests fail closed with clean errors',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-qa-fees',
-      name: 'Fee & OR Auditor',
+      id: 'demo-qa-perf',
+      name: 'Performance Auditor',
       source: 'demo',
       role: 'QA / Verifier',
       department: 'QA & Verification',
       zone: 'proving-grounds',
       activity: 'testing',
-      currentTool: 'Fee Accuracy',
-      statusBubble: 'Auditing tax & OR totals',
-      lastSummary: 'Confirming 2-decimal rounding accuracy on all receipts',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Bundle & Perf',
+      statusBubble: 'Checking bundle & query speed',
+      lastSummary: 'Auditing render performance and N+1 queries',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
+
+    // 7. Live App Testing (4)
     {
       id: 'demo-qa-desktop',
       name: 'Desktop QA Scout',
@@ -401,10 +514,10 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
       department: 'QA & Verification',
       zone: 'watchtower',
       activity: 'browsing',
-      currentTool: 'Desktop Testing',
-      statusBubble: 'Testing live desktop pages',
-      lastSummary: 'Checking Admin & Citizen screens on full desktop width',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Desktop Browser QA',
+      statusBubble: 'Checking live desktop UI',
+      lastSummary: 'Inspecting rendered flows and console errors on desktop',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
@@ -416,25 +529,25 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
       department: 'QA & Verification',
       zone: 'watchtower',
       activity: 'browsing',
-      currentTool: 'Mobile Testing',
-      statusBubble: 'Testing phone screen layout',
-      lastSummary: 'Checking 320px/390px phone screens for overflow',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'Mobile Viewport QA',
+      statusBubble: 'Checking phone & tablet views',
+      lastSummary: 'Testing touch targets and responsive layouts',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
     {
-      id: 'demo-qa-print',
-      name: 'Print & PDF Scout',
+      id: 'demo-qa-a11y',
+      name: 'Accessibility Scout',
       source: 'demo',
       role: 'QA / Verifier',
       department: 'QA & Verification',
       zone: 'watchtower',
       activity: 'browsing',
-      currentTool: 'Print Preview',
-      statusBubble: 'Checking printable permits',
-      lastSummary: 'Making sure PDFs and print tabs render cleanly',
-      project: 'san-fabian-lgu-automation',
+      currentTool: 'A11y Audit',
+      statusBubble: 'Checking keyboard & ARIA labels',
+      lastSummary: 'Ensuring focus order, labels, and contrast pass checks',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
@@ -447,9 +560,9 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
       zone: 'watchtower',
       activity: 'browsing',
       currentTool: 'End-to-End Flow',
-      statusBubble: 'Testing Taxpayer to Treasury',
-      lastSummary: 'Walking through BPLO, Assessor, BFP & Mayor approvals',
-      project: 'san-fabian-lgu-automation',
+      statusBubble: 'Testing critical user journeys',
+      lastSummary: 'Walking through signup, core workflows, and error recovery',
+      project: demoProject,
       updatedAt: now,
       needsApproval: false,
     },
@@ -459,10 +572,10 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
     {
       id: 'demo-chat-1',
       agentId: 'demo-ceo',
-      agentName: 'CEO / Product Lead',
+      agentName: 'Product Lead',
       role: 'CTO',
       source: 'demo',
-      text: 'All 7 studio teams are synced with your San Fabian project skills and standing by.',
+      text: 'All 7 studio teams are synced with your workspace skills and standing by.',
       kind: 'approval',
       timestamp: now - 40_000,
     },
@@ -472,7 +585,7 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
       agentName: 'UI/UX Designer',
       role: 'Junior Software Engineer',
       source: 'demo',
-      text: 'Simplified labels and mobile layouts so reviewers can read everything easily.',
+      text: 'Refined responsive layouts and accessible labels across components.',
       kind: 'tool',
       timestamp: now - 25_000,
     },
@@ -492,10 +605,27 @@ function buildDemoSquad(): { agents: WorldAgent[]; chat: OfficeChatMessage[] } {
 }
 
 export function buildSnapshot(): WorldSnapshot {
+  const now = Date.now();
   const agy = scanAntigravitySessions(ANTIGRAVITY_BRAIN_DIR);
   const claude = scanClaudeSessions(CLAUDE_PROJECTS_DIR);
-  const liveAgents = [...agy.agents, ...claude.agents];
-  const liveChat = [...agy.chat, ...claude.chat];
+  const codex = scanCodexSessions(CODEX_SESSIONS_DIR);
+  const cursor = scanCursorSessions(CURSOR_PROJECTS_DIR);
+  const heartbeats = getActiveHeartbeats(now);
+
+  const liveAgents = [
+    ...agy.agents,
+    ...claude.agents,
+    ...codex.agents,
+    ...cursor.agents,
+    ...heartbeats.agents,
+  ];
+  const liveChat = [
+    ...agy.chat,
+    ...claude.chat,
+    ...codex.chat,
+    ...cursor.chat,
+    ...heartbeats.chat,
+  ];
 
   const useDemo = demoMode || liveAgents.length === 0;
   const demo = useDemo ? buildDemoSquad() : { agents: [], chat: [] };
@@ -505,15 +635,22 @@ export function buildSnapshot(): WorldSnapshot {
     .sort((a, b) => b.timestamp - a.timestamp)
     .slice(0, 40);
 
+  const projects = Array.from(new Set(agents.map((a) => a.project).filter(Boolean))).sort();
+  const discoveredSkills = discoverWorkspaceSkills();
+
   return {
     agents,
     chat,
     demoMode: useDemo,
-    serverTime: Date.now(),
+    serverTime: now,
     buildId: BUILD_ID,
+    projects,
+    discoveredSkills,
     watchedPaths: {
       antigravity: ANTIGRAVITY_BRAIN_DIR,
       claude: CLAUDE_PROJECTS_DIR,
+      codex: CODEX_SESSIONS_DIR,
+      cursor: CURSOR_PROJECTS_DIR,
     },
   };
 }
